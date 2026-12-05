@@ -243,7 +243,7 @@ def build_cesena_all(out_dir: Path = PROCESSED_DIR) -> dict[str, Path]:
         paths["mur_university_enrolments"] = out_dir / "mur_university_enrolments.parquet"
         paths["mur_university_graduates"] = out_dir / "mur_university_graduates.parquet"
 
-    # 5d. SIOPE Municipal & Unioni Cash Expenditure & Consolidated Perimeter (2016-2024)
+    # 5d. SIOPE Municipal & Unioni Cash Expenditure & Consolidated Perimeter (2016-2025)
     if siope.RAW_DIR.exists():
         siope_paths = siope.build(out_dir)
         paths.update(siope_paths)

@@ -311,3 +311,24 @@ def summarize_consolidated_benchmarks(
         })
     return pd.DataFrame(rows)
 
+
+
+def months_consolidated(year: int, month: int, demo_df: pd.DataFrame, raw_dir=None) -> pd.DataFrame:
+    """Comune + Unione cash current spending paid from January to `month` of `year`, per resident, indexed by `comune_id`.
+
+    Same perimeter as `siope_consolidated.parquet` (`core.sources.siope.build_consolidated_panel`), read from the monthly cumulative files (`siope.fetch_months`), so a
+    year in progress can be set against the same months of the year before. `cons_x_pc` subtracts the waste-tax receipts of the same months, as in finding 11.
+    Residents are those of 1 January of `year`. Payments are cumulative from January: partial years compare like with like only month for month.
+    """
+    from cifresignificative.core.sources import siope
+
+    raw_dir = raw_dir or siope.RAW_DIR
+    sp = siope.month_rows(pd.read_parquet(siope.months_path(year, raw_dir, "Spesa")), month)
+    en = siope.month_rows(pd.read_parquet(siope.months_path(year, raw_dir, "Entrata")), month)
+    if sp.empty or en.empty:
+        raise ValueError(f"SIOPE {year}/{month:02d} missing from the monthly files")
+    panel = siope.add_cash_rigidity(siope.parse_annual_summary(sp, year), siope.parse_revenue_summary(en, year))
+    out = siope.build_consolidated_panel(panel, demo_df=demo_df).set_index("comune_id")
+    out["tari_pc"] = out["tari_tarsu_cassa_eur"] / out["pop_total"]
+    out["cons_x_pc"] = out["consolidated_correnti_pc"] - out["tari_pc"]
+    return out

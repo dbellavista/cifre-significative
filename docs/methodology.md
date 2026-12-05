@@ -216,6 +216,47 @@ with $\bar r_s$ and $\bar w_s$ the midpoints of the two groups. The decompositio
 - `tests/` covers the statistics directly: BH monotonicity and bounds, planted-correlation recovery, shuffled-null discovery counts, permutation calibration, spatial filter calibration, accounting identities of parsed tables. CI runs ruff, ty, the catalog freshness check and pytest.
 - Hand-curated inputs in `data/external/` carry `evidence` labels (`verified`, `partly verified`, `unverified`); a date is `partly verified` only when two independent sources agree on the same day.
 
+## 16. Carbon intensity of the electricity consumed (consumption-based, imports included)
+
+Requested by Posizioni relative on 2026-12-04 (dependency `d-intensita-elettrica`). No official series measures it: the EEA indicator ENER 038 and Eurostat are production-based, and Electricity Maps (hourly flow tracing) withdrew its free datasets in 2026. Code: `core/electricity_carbon.py` (method and bounds in its docstring), inputs `catalog.EUROSTAT_ELECTRICITY` (`nrg_ti_eh`, `nrg_te_eh`, `nrg_cb_e`), `sources/eea_electricity.py`, `sources/ember.py`; table `data/processed/electricity_carbon.parquet`; figures for one country from `electricity_carbon.claims()`; tests `tests/core/test_electricity_carbon.py`.
+
+- **What is measured:** direct emissions (g CO2e/kWh; CO2 is nearly all of it for power plants) of the electricity consumed, i.e. domestic generation net of exports plus imports, each import at the generation intensity of the exporting country (`one_step`, the headline). Consumption = gross production - exports + imports, the same gross basis the EEA uses for generation.
+- **Variants:** `pooled` lets re-exports pass on what was imported (transit countries: Slovenia, Croatia, Slovakia, Luxembourg, Austria move most); non-EU partners at Ember's life-cycle intensity (`ember`, headline, an upper bound) or at zero (`zero`). The range column shows all four.
+- **Approximations, flagged:** annual flows (no hourly matching); Germany's imports reported without partner (`NSP`, 38 TWh in 2024) reallocated with the partners' mirror exports, the rest (Switzerland, Norway) at the EU-27 average or zero; 2025 uses the 2024 partner shares and the EEA early estimate (`provisional`). No break in the inputs over 2019-2025.
+- **Checks (2026-12-04):** the consumption-weighted EU mean is within 5% of the EEA EU-27 generation intensity every year (250 vs 253 in 2019, 181 vs 183 in 2024); against the Electricity Maps yearly averages for 2024 (life-cycle, co2.js copy) the Spearman correlation over the 27 is 0.91, and Italy is 17th there (life-cycle factors weigh more on gas-heavy mixes) against 14th here.
+
+| member | 2019 | 2024 | 2025 (prov.) | change 2019-2024 | rank 2024 (1 = lowest) | range 2024 (4 variants) | generation 2024 (EEA) | median of the other 26, 2024 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Sweden | 14 | 10 | 9 | -31% | 1 | 8-10 | 6 | 191 |
+| Finland | 104 | 26 | 23 | -75% | 2 | 26-26 | 27 | 191 |
+| France | 63 | 39 | 38 | -38% | 3 | 38-39 | 36 | 191 |
+| Denmark | 138 | 75 | 79 | -46% | 4 | 60-75 | 64 | 191 |
+| Portugal | 249 | 92 | 79 | -63% | 5 | 91-92 | 82 | 191 |
+| Austria | 181 | 106 | 128 | -41% | 6 | 89-106 | 53 | 191 |
+| Slovenia | 169 | 110 | 105 | -35% | 7 | 110-155 | 175 | 191 |
+| Hungary | 203 | 113 | 104 | -45% | 8 | 95-142 | 127 | 191 |
+| Spain | 209 | 122 | 114 | -42% | 9 | 121-122 | 125 | 191 |
+| Lithuania | 273 | 127 | 90 | -53% | 10 | 90-127 | 61 | 191 |
+| Belgium | 175 | 147 | 150 | -16% | 11 | 145-148 | 155 | 191 |
+| Latvia | 388 | 148 | 119 | -62% | 12 | 96-148 | 75 | 191 |
+| Estonia | 413 | 180 | 170 | -57% | 13 | 180-228 | 384 | 191 |
+| Italy | 211 | 185 | 173 | -13% | 14 | 178-185 | 206 | 188 |
+| Luxembourg | 258 | 196 | 192 | -24% | 15 | 159-196 | 35 | 182 |
+| Croatia | 275 | 199 | 195 | -27% | 16 | 104-199 | 98 | 182 |
+| Romania | 278 | 212 | 207 | -24% | 17 | 178-212 | 188 | 182 |
+| Slovakia | 291 | 234 | 244 | -20% | 18 | 162-234 | 59 | 182 |
+| Ireland | 306 | 234 | 216 | -24% | 19 | 203-234 | 237 | 182 |
+| Netherlands | 363 | 235 | 232 | -35% | 20 | 232-236 | 245 | 182 |
+| Bulgaria | 417 | 258 | 211 | -38% | 21 | 232-258 | 248 | 182 |
+| Germany | 335 | 266 | 266 | -21% | 22 | 259-269 | 291 | 182 |
+| Malta | 328 | 297 | 282 | -10% | 23 | 288-297 | 337 | 182 |
+| Greece | 575 | 306 | 274 | -47% | 24 | 284-306 | 304 | 182 |
+| Czechia | 434 | 346 | 334 | -20% | 25 | 341-346 | 338 | 182 |
+| Poland | 683 | 536 | 511 | -21% | 26 | 535-537 | 566 | 182 |
+| Cyprus | 642 | 561 | 547 | -13% | 27 | 561-561 | 561 | 182 |
+
+Rank 1 = lowest of 27; the median of the other 26 excludes the row's country. Sources to cite: EEA, "Greenhouse gas emission intensity of electricity generation" (ENER 038, edition of November 2026); Eurostat `nrg_ti_eh`, `nrg_te_eh`, `nrg_cb_e`; Ember, Yearly electricity data (non-EU partners); computation Cifre significative.
+
 ## Reading list by topic
 
 | topic | reference |

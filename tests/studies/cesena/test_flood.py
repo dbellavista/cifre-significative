@@ -2,12 +2,16 @@
 
 from pathlib import Path
 
+import numpy as np
+import pandas as pd
 import pytest
 
 from cifresignificative.core.geo import ALL_COMUNI_IDS, CESENA, COMPRENSORIO_COMUNI_IDS
 from cifresignificative.studies.cesena.analysis.data import load_flood_shock
 from cifresignificative.studies.cesena.analysis.flood import (
     FLOOD_TIERS,
+    _growth,
+    _per_capita,
     build_flood_shock_panel,
     compare_flood_tiers,
 )
@@ -86,11 +90,36 @@ def test_compare_flood_tiers():
         "not_listed",
     }
 
-    # Severely impacted tier experienced a massive capital reconstruction cash surge
-    sev_row = tiers[tiers["flood_tier"] == "whole_territory"].iloc[0]
-    ctrl_row = tiers[tiers["flood_tier"] == "not_listed"].iloc[0]
-    assert sev_row["capitale_cassa_growth_22_24_pct_median"] > ctrl_row["capitale_cassa_growth_22_24_pct_median"]
-    assert sev_row["capitale_cassa_pc_2024_median"] > 350.0  # EUR / pc in 2024
+    # Group medians leave Cesena out: the whole-territory group is Forlì, Faenza and Ravenna
+    whole = tiers[tiers["flood_tier"] == "whole_territory"].iloc[0]
+    assert whole["n_municipalities"] == 3 and "Cesena" not in whole["municipalities"]
+    others = panel[(panel["flood_tier"] == "whole_territory") & ~panel["is_cesena"]]
+    assert whole["capitale_cassa_growth_22_24_pct_median"] == pytest.approx(others["capitale_cassa_growth_22_24_pct"].median())
+    assert tiers.set_index("flood_tier").loc[["part_territory", "not_listed"], "n_municipalities"].tolist() == [2, 7]
+
+
+def test_growth_guards_treat_nan_as_missing():
+    """`if a and b` lets NaN through (NaN is truthy) and drops real zeros; the helpers must do the opposite."""
+    assert np.isnan(_growth(np.nan, 5.0)) and np.isnan(_growth(5.0, np.nan)) and np.isnan(_growth(0.0, 5.0))
+    assert _growth(4.0, 5.0) == pytest.approx(25.0) and _growth(5.0, 0.0) == pytest.approx(-100.0)
+    assert _per_capita(0.0, 10.0) == 0.0 and np.isnan(_per_capita(1.0, np.nan)) and np.isnan(_per_capita(1.0, 0.0))
+
+
+def test_compare_flood_tiers_excludes_cesena_synthetic():
+    panel = pd.DataFrame({
+        "comune_name": ["Cesena", "A", "B", "C", "D", "E", "F"], "is_cesena": [True] + [False] * 6,
+        "flood_tier": ["whole_territory", "whole_territory", "whole_territory", "part_territory", "part_territory", "not_listed", "not_listed"],
+    })
+    metric_cols = [
+        "income_growth_22_23_pct", "taxpayer_growth_22_23_pct", "capitale_cassa_pc_2022", "capitale_cassa_pc_2024", "capitale_cassa_growth_22_24_pct",
+        "capitale_cassa_growth_base_24_pct", "emp_growth_22_24_pct", "emp_growth_x10_22_24_pct", "units_growth_23_24_pct", "real_va_growth_22_23_pct",
+        "net_migr_rate_2023", "net_migr_rate_2024", "pop_growth_22_25_pct",
+    ]
+    for c in metric_cols:
+        panel[c] = [1000.0, 1.0, 3.0, 5.0, 7.0, 9.0, 11.0]  # Cesena far above: it would move the whole-territory median if included
+    t = compare_flood_tiers(panel).set_index("flood_tier")
+    assert t.loc["whole_territory", "capitale_cassa_growth_22_24_pct_median"] == 2.0
+    assert t.loc["cesena_focal", "capitale_cassa_growth_22_24_pct_median"] == 1000.0
 
 
 @needs_processed

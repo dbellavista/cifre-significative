@@ -62,3 +62,17 @@ def test_new_study_scaffold_registers_and_rejects_bad_names(tmp_path):
         scaffold("sample", "T", "D", root=tmp_path)
     with pytest.raises(ValueError):
         scaffold("Bad-Name", "T", "D", root=tmp_path)
+    assert (s.visibility, s.deliverable, s.editor) == ("public", "series", "") and not (tmp_path / "studies/sample/reports/report.md").exists()
+    scaffold("commissioned", "C", "Q.", root=tmp_path, private=True, report=True, editor='Ed "X"')
+    c = load_study(tmp_path / "studies/commissioned")
+    assert (c.visibility, c.deliverable, c.editor) == ("private", "report", 'Ed "X"') and (tmp_path / "studies/commissioned/reports/report.md").exists()
+    with pytest.raises(ValueError):
+        scaffold("public_with_editor", "T", "D", root=tmp_path, editor="X")
+
+
+def test_visibility_and_deliverable_are_validated(tmp_path):
+    _write(tmp_path / "a", "a")
+    assert (load_study(tmp_path / "a").visibility, load_study(tmp_path / "a").deliverable) == ("public", "series")
+    (tmp_path / "a" / "study.toml").write_text((tmp_path / "a" / "study.toml").read_text() + 'visibility = "secret"\n')
+    with pytest.raises(ValueError):
+        load_study(tmp_path / "a")

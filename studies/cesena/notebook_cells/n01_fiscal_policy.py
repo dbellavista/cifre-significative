@@ -179,22 +179,25 @@ for ax, (col, title) in zip(axes, [
 axes[0].legend(fontsize=8)
 plt.tight_layout()
 plt.show()'''),
-    (M, """## 6. Consolidated Municipal Perimeter: *Unione dei Comuni Valle del Savio* & SIOPE Cash Accounts (`2016–2024`)
+    (M, """## 6. Consolidated Municipal Perimeter: *Unione dei Comuni Valle del Savio* & SIOPE Cash Accounts (`2016–2025`, January–October 2026)
 In Emilia-Romagna, municipalities differ sharply in how local public functions (social welfare, local police, civil protection, IT) are organized: some retain services on the direct municipal balance sheet, while others delegate them to an *Unione di Comuni* (*Unione dei Comuni Valle del Savio* for Cesena, *Unione della Romagna Faentina* for Faenza, *Unione Terre d'Argine* for Carpi, *Nuovo Circondario Imolese* for Imola, *Romagna Forlivese* for Forlì).
 
-To test whether Cesena's lower apparent direct spending on social rights (`M12`) and local police (`M03`) reflects true expenditure containment or institutional externalization, we integrate MEF RGS **SIOPE cash expenditure accounts (`2016–2024`)** across all 13 benchmark municipalities and their associated Unioni, constructing a pro-rata **consolidated expenditure perimeter (`spese_consolidate_pc`)**."""),
+To test whether Cesena's lower apparent direct spending on social rights (`M12`) and local police (`M03`) reflects true expenditure containment or institutional externalization, we integrate MEF RGS **SIOPE cash expenditure accounts (`2016–2025`)** across all 13 benchmark municipalities and their associated Unioni, constructing a pro-rata **consolidated expenditure perimeter (`spese_consolidate_pc`)**."""),
     (C, '''from cifresignificative.studies.cesena.analysis.data import load_siope_consolidated
 from cifresignificative.studies.cesena.analysis.fiscal import summarize_consolidated_benchmarks
 
 siope_cons = load_siope_consolidated()
-print("SIOPE Municipal & Unione Consolidated Expenditure in 2024 (EUR per capita):")
-tbl_2024 = siope_cons[siope_cons["year"] == 2024][
-    ["entity_name", "direct_correnti_pc", "unione_correnti_pc", "consolidated_correnti_pc", "direct_personale_pc", "consolidated_personale_pc", "consolidated_capitale_pc"]
-].sort_values("consolidated_correnti_pc", ascending=False)
-display(tbl_2024.round(1))
+LATEST = int(siope_cons["year"].max())
+siope_cons["tari_pc"] = siope_cons["tari_tarsu_cassa_eur"] / siope_cons["pop_total"]
+siope_cons["consolidated_correnti_x_pc"] = siope_cons["consolidated_correnti_pc"] - siope_cons["tari_pc"]  # waste-tax receipts as a proxy for the service kept in the budget
+print(f"SIOPE Municipal & Unione Consolidated Expenditure in {LATEST} (EUR per capita):")
+tbl_latest = siope_cons[siope_cons["year"] == LATEST][
+    ["entity_name", "direct_correnti_pc", "unione_correnti_pc", "consolidated_correnti_pc", "tari_pc", "consolidated_correnti_x_pc", "direct_personale_pc", "consolidated_personale_pc", "consolidated_capitale_pc"]
+].sort_values("consolidated_correnti_x_pc", ascending=False)
+display(tbl_latest.round(1))
 
-bench_cons = summarize_consolidated_benchmarks(siope_cons, year=2024, core_only=True)
-print("\\nCesena vs Core Peers Consolidated Benchmark (2024):")
+bench_cons = summarize_consolidated_benchmarks(siope_cons, year=LATEST, core_only=True)
+print(f"\\nCesena vs Core Peers Consolidated Benchmark ({LATEST}):")
 display(bench_cons[["metric_label", "cesena", "peer_median", "gap_vs_peers", "gap_pct", "rank_desc", "n_comuni"]].round(2))
 
 fig, ax = plt.subplots(figsize=(10, 4.2))
@@ -205,12 +208,37 @@ ax.plot(ces_ts["year"], ces_ts["direct_correnti_pc"], color=ITALY_C, lw=1.8, ls=
 ax.plot(ces_ts["year"], ces_ts["consolidated_correnti_pc"], color=ITALY_C, lw=2.4, marker="s", label="Cesena Consolidated Current Spending (Comune + Unione)")
 ax.plot(peers_ts.index, peers_ts["direct_correnti_pc"], color=EU_C, lw=1.6, ls=":", label="ER Peer Median Direct Current Spending")
 ax.plot(peers_ts.index, peers_ts["consolidated_correnti_pc"], color=EU_C, lw=2.2, ls="--", label="ER Peer Median Consolidated Current Spending")
-ax.set_title("SIOPE Cash Accounts: Direct vs Consolidated Current Spending per Capita (2016-2024)", fontsize=10)
+ax.set_title(f"SIOPE Cash Accounts: Direct vs Consolidated Current Spending per Capita (2016-{LATEST})", fontsize=10)
 ax.set_ylabel("EUR per capita (cash)")
 ax.set_xlabel("Year")
 ax.legend(fontsize=8)
 plt.tight_layout()
 plt.show()'''),
+    (M, """### 6b. The year in progress: January–October 2026 against the same months of 2025
+SIOPE publishes cumulative payments month by month, so the year in progress can be set against the same months of the year before (`analysis/fiscal.months_consolidated`, monthly files from `siope.fetch_months`). November 2026 was still being loaded when downloaded, so the comparison stops at October. The same comparison for 2025 is set against the full year as a check of how well ten months anticipate twelve."""),
+    (C, '''import pandas as pd
+from cifresignificative.core.geo import CESENA, COMUNI_BY_ID, CORE_PEER_IDS
+from cifresignificative.core.sources import siope
+from cifresignificative.studies.cesena.analysis.fiscal import months_consolidated
+
+demo = pd.read_parquet("data/processed/cesena/demography.parquet")
+core = [c for c in CORE_PEER_IDS if c != CESENA]
+if all(siope.months_path(y, kind=k).exists() for y in (2025, 2026) for k in ("Spesa", "Entrata")):
+    print("Last month in the 2026 file:", siope.last_month(pd.read_parquet(siope.months_path(2026))))
+    mo = {y: months_consolidated(y, 10, demo) for y in (2025, 2026)}
+    rows = []
+    for label, s in (("Jan-Oct 2025", mo[2025]["cons_x_pc"]), ("Jan-Oct 2026", mo[2026]["cons_x_pc"]),
+                     (f"Full year {LATEST}", siope_cons[siope_cons["year"] == LATEST].set_index("comune_id")["consolidated_correnti_x_pc"])):
+        rows.append({"window": label, "cesena": s[CESENA], "core_median": s[core].median(), "all_median": s.drop(index=CESENA).median(),
+                     "gap_core_pct": (s[CESENA] / s[core].median() - 1) * 100, "gap_all_pct": (s[CESENA] / s.drop(index=CESENA).median() - 1) * 100, "rank_desc": int((s > s[CESENA]).sum() + 1)})
+    print("Comune + Unione current spending without waste tax, EUR per resident (cash):")
+    display(pd.DataFrame(rows).round(1))
+    g = pd.DataFrame({k: mo[2026][c] / mo[2025][c] * 100 - 100 for k, c in (("current", "consolidated_correnti_cassa_eur"), ("personnel", "consolidated_personale_cassa_eur"))})
+    g["comune"] = [COMUNI_BY_ID[c].name for c in g.index]
+    print("Growth January-October 2026 on 2025, nominal euro (Comune + Unione):")
+    display(g.sort_values("current", ascending=False).round(1))
+else:
+    print("Monthly SIOPE files missing: run `python -m cifresignificative.core.sources.siope months 2025 2026`")'''),
     (M, """## 7. Spending Against Standard Need and Service Output: SOSE / MEF OpenCivitas (2023)
 
 OpenCivitas compares each Italian municipality's spending with a standard need and places its service output on a national scale:
@@ -280,8 +308,8 @@ axes[1].legend(fontsize=8, loc="lower right")
 
 plt.tight_layout()
 plt.show()'''),
-    (M, """## 5b. Rigidity after 2021: a cash proxy from SIOPE (2017–2024)
-The accrual series ends in 2018 for personnel and in 2021 for the rest, and no public per-municipality accrual source exists after 2021 (OpenBilanci stops at 2021; OpenBDAP publishes only national and macro-area aggregates). SIOPE gives cash payments and collections to 2024, so a cash proxy is computed: `(personnel + interest + loan repayment) / current revenue`. It is checked against the official ratio on the years where both exist (2017–2018) and never joined to it. The waste tax (TARI/TARSU) is booked in the municipal budget in some cities and collected through the operator's tariff in others, and Cesena changed in 2023, so the ratio is also shown without it in current revenue."""),
+    (M, """## 5b. Rigidity after 2021: a cash proxy from SIOPE (2017–2025)
+The accrual series ends in 2018 for personnel and in 2021 for the rest, and no public per-municipality accrual source exists after 2021 (OpenBilanci stops at 2021; OpenBDAP publishes only national and macro-area aggregates). SIOPE gives cash payments and collections to 2025, so a cash proxy is computed: `(personnel + interest + loan repayment) / current revenue`. It is checked against the official ratio on the years where both exist (2017–2018) and never joined to it. The waste tax (TARI/TARSU) is booked in the municipal budget in some cities and collected through the operator's tariff in others, and Cesena changed in 2023, so the ratio is also shown without it in current revenue."""),
     (C, '''import pandas as pd
 from cifresignificative.core.geo import CESENA, CORE_PEER_IDS
 
@@ -302,7 +330,7 @@ display((cp.pivot(index="comune_id", columns="year", values="tari_tarsu_cassa_eu
 - **Current spending is low (`robust`).** Cesena ranks near the bottom of the 13 cities on direct current spending in both accounting regimes, which are never compared with each other.
 - **Capital spending is middling (`sensitive`).** The average depends on 2019. The city used more loans and fewer grants than most peers; FPV is a stock, not a funding source.
 - **Taxes are low (`robust`).** The municipal IRPEF surcharge per resident is the lowest of the 13 in 2024. Budget rigidity in 2016–2018 is not unusually low; in 2019–2024 the cash proxy puts it above the Core Peer median, and whether it rose or fell depends on the waste-tax regime.
-- **The Unione narrows the gap but does not close it (`sensitive`).** After netting transfers, consolidated current spending stays low against all 12 peers and close to Core Peers. Unione spending is split by population, and perimeters still differ.
+- **The Unione narrows the gap but does not close it (`sensitive`).** After netting transfers, consolidated current spending stays low against all 12 peers; against Core Peers it was close in 2024 and further below in 2025, also without the waste tax. In January–October 2026 Cesena's payments grew faster than most peers and the gap narrowed, a ten-month reading of cash payments. Unione spending is split by population, and perimeters still differ.
 - **OpenCivitas (`sensitive`).** The official low-spend, high-output placement holds but is shared with several peers, and it measures quantities.
 - **Limits.** All statements are descriptive associations for one municipality, never causal claims. The figures are in the table below and in `reports/findings.md`, both computed by `analysis/claims.py`."""),
     (C, '''from cifresignificative.studies.cesena.analysis.claims import claims_for_notebook

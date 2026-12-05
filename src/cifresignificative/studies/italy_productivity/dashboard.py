@@ -33,7 +33,19 @@ from cifresignificative.studies.italy_productivity.analysis.scenarios import (
     stabilising_primary_balance,
 )
 
-LAST_FULL_YEAR = 2024
+FULL_YEAR_SHARE = 0.75  # a year is "full" when at least this share of the best-covered year's indicators has EU27 data
+
+
+def last_full_year(panel: pd.DataFrame, share: float = FULL_YEAR_SHARE) -> int:
+    """Latest year with broad coverage (derived from the data, so a new release moves it): the panel's last year is usually a first estimate for a few series only."""
+    n = panel[panel.iso3.isin(D.EU27_ISO3)].groupby("year").indicator.nunique()
+    return int(n[n >= share * n.max()].index.max())
+
+
+def latest_with_median(w: pd.DataFrame) -> int:
+    """Latest year in which Italy has a value and the median of the others meets its coverage rule (`data.eu_median_ex_italy`)."""
+    ok = w[D.ITALY].notna() & D.eu_median_ex_italy(w).notna()
+    return int(ok[ok].index.max())
 NOTES = {i.name: i.note for lst in (catalog.EUROSTAT, catalog.EUROSTAT_REGIONAL) for i in lst}
 SECTOR_LABELS = D.SECTOR_LABELS
 
@@ -105,17 +117,19 @@ def long_df() -> pd.DataFrame:
 # ---------------------------------------------------------------- views
 def view_overview(panel: pd.DataFrame) -> None:
     st.title(tr("Italy vs the EU27", "L'Italia e l'UE27"))
-    st.caption(tr("Where Italy differs from the other EU27 members, 2005-2024. Median = median of the other 26 members; gaps in cross-country standard deviations.",
-                  "In cosa l'Italia si distingue dagli altri paesi UE27, 2005-2024. Mediana = mediana degli altri 26 paesi; scarti in deviazioni standard tra paesi."))
-    windows = {"2005-2009": (2005, 2009), "2015-2019": (2015, 2019), "2020-2024": (2020, 2024)}
+    last = last_full_year(panel)
+    st.caption(tr(f"Where Italy differs from the other EU27 members, 2005-{last} (the last year with most series published). Median = median of the other 26 members; gaps in cross-country standard deviations.",
+                  f"In cosa l'Italia si distingue dagli altri paesi UE27, 2005-{last} (l'ultimo anno con la maggior parte delle serie pubblicate). Mediana = mediana degli altri 26 paesi; scarti in deviazioni standard tra paesi."))
+    windows = {"2005-2009": (2005, 2009), "2015-2019": (2015, 2019), f"2020-{last}": (2020, last)}
     w = st.radio(tr("Period", "Periodo"), list(windows), index=2, horizontal=True)
     ok = D.gap_table(panel, windows[w]).dropna(subset=["z_gap"])
     cols = st.columns(4)
     for col, (ind, lab, fmt) in zip(cols, [("employment_rate_20_64", tr("Employment rate 20-64", "Tasso di occupazione 20-64"), "{:.1f}%"), ("gov_debt_pct_gdp", tr("Government debt", "Debito pubblico"), "{:.0f}% GDP"),
                                           ("tertiary_attainment_25_34", tr("Tertiary attainment 25-34", "Laureati 25-34"), "{:.1f}%"), ("old_age_dependency", tr("Old-age dependency", "Indice di dipendenza anziani"), "{:.1f}")], strict=True):
         s = D.wide(panel, ind)
-        med = D.eu_median_ex_italy(s).loc[LAST_FULL_YEAR]
-        col.metric(f"{lab} ({LAST_FULL_YEAR})", fmt.format(s.loc[LAST_FULL_YEAR, D.ITALY]), tr("median of others ", "mediana degli altri ") + fmt.format(med), delta_color="off")
+        yr = latest_with_median(s)
+        med = D.eu_median_ex_italy(s).loc[yr]
+        col.metric(f"{lab} ({yr})", fmt.format(s.loc[yr, D.ITALY]), tr("median of others ", "mediana degli altri ") + fmt.format(med), delta_color="off")
     st.plotly_chart(C.gap_heatmap_fig(ok, f"{tr('Italy minus median of the other EU27', 'Italia meno la mediana degli altri UE27')}, {w}"), use_container_width=True)
     st.caption(tr("Blue = Italy higher than the median, red = lower (whether that is good or bad depends on the indicator). Hover for the underlying values.",
                   "Blu = Italia sopra la mediana, rosso = sotto (se sia un bene o un male dipende dall'indicatore). Passa il mouse per i valori."))
@@ -173,9 +187,10 @@ def view_scatter(panel: pd.DataFrame) -> None:
         explain(xi)
     with c2:
         explain(yi)
-    years = st.slider(tr("Average over years", "Media sugli anni"), 2005, 2025, (2022, 2024))
-    x = D.wide(panel, xi, D.EU27_ISO3).loc[years[0]:years[1]].mean()
-    y = D.wide(panel, yi, D.EU27_ISO3).loc[years[0]:years[1]].mean()
+    years = st.slider(tr("Average over years", "Media sugli anni"), 2005, int(panel.year.max()), (2022, 2024))
+    pb = D.before_breaks(panel)  # an average must not mix the years before and after a series break
+    x = D.wide(pb, xi, D.EU27_ISO3).loc[years[0]:years[1]].mean()
+    y = D.wide(pb, yi, D.EU27_ISO3).loc[years[0]:years[1]].mean()
     fig = C.scatter_fig(x, y, label(xi), label(yi), f"{label(yi)} vs {label(xi)}, {years[0]}-{years[1]}")
     d = pd.concat([x.rename(label(xi)), y.rename(label(yi))], axis=1).dropna()
     about = tr(f"Correlation across {len(d)} EU27 members: **{d.iloc[:, 0].corr(d.iloc[:, 1]):.2f}** (associations only, no causal reading). The dashed line is fitted on the other members, so Italy's distance from it is not self-influenced.",
@@ -219,8 +234,9 @@ def view_correlations(panel: pd.DataFrame) -> None:
         tgt = st.radio(tr("Target gap", "Gap di riferimento"), ["e5_italy_gap_gdp", "e5_italy_gap_employment"], horizontal=True,
                        format_func=lambda k: label("gdp_real_pc" if k.endswith("gdp") else "employment_rate_20_64"))
         d = res[tgt]
-        st.caption(tr("Spearman correlation of year-on-year changes in Italy's gap vs the median of the other EU27.", "Correlazione di Spearman tra variazioni annuali del gap dell'Italia rispetto alla mediana degli altri UE27."))
-        st.dataframe(d.assign(indicator=d.indicator.map(label))[["indicator", "n", "rho", "q_value", "significant"]].round(3), use_container_width=True, hide_index=True)
+        st.caption(tr("Spearman correlation of year-on-year changes in Italy's gap vs the median of the other EU27 (same members in both years; flagged and post-break years dropped). Shares GDP = GDP sits on both sides (a ratio to GDP against GDP per head), so the co-movement can come from the denominator alone.",
+                      "Correlazione di Spearman tra variazioni annuali del gap dell'Italia rispetto alla mediana degli altri UE27 (stessi paesi nei due anni; esclusi gli anni segnalati e quelli dopo una rottura di serie). PIL in comune = il PIL sta da entrambe le parti (un rapporto sul PIL contro il PIL per abitante), quindi il co-movimento può venire dal solo denominatore."))
+        st.dataframe(d.assign(indicator=d.indicator.map(label))[[c for c in ("indicator", "n", "rho", "q_value", "significant", "shares_gdp") if c in d.columns]].round(3), use_container_width=True, hide_index=True)
     with tab_h:
         h = res["e7_hypotheses"]
         st.caption(tr("Panel fixed effects (country + year), country-clustered. Sign agrees = matches the literature's expected direction. GDP control = the same test with log real GDP per head held fixed (ratios to GDP move with a country's own cycle). Italy residual = distance from the cross-country line, in SDs.",
@@ -339,8 +355,9 @@ def view_fiscal(panel: pd.DataFrame) -> None:
     st.caption(tr("Change in debt/GDP split into primary balance, interest, nominal growth and a stock-flow residual (pp of GDP). Interest above growth drives Italy's debt more than primary deficits.",
                   "Variazione del debito/PIL scomposta in saldo primario, interessi, crescita nominale e residuo (punti di PIL). Per l'Italia pesano più gli interessi sopra la crescita che i disavanzi primari."))
     cs = st.multiselect(tr("Countries", "Paesi"), D.EU27_ISO3, default=["ITA", "DEU", "FRA", "ESP", "PRT", "GRC"], format_func=country_label)
-    p1 = st.slider(tr("Period 1", "Periodo 1"), 2005, 2024, (2005, 2014))
-    p2 = st.slider(tr("Period 2", "Periodo 2"), 2005, 2024, (2014, 2024))
+    dmax = int(D.wide(panel, "gov_debt_pct_gdp")[D.ITALY].dropna().index.max())
+    p1 = st.slider(tr("Period 1", "Periodo 1"), 2005, dmax, (2005, 2014))
+    p2 = st.slider(tr("Period 2", "Periodo 2"), 2005, dmax, (2014, min(2024, dmax)))
     if not cs:
         st.info(tr("Select at least one country.", "Seleziona almeno un paese."))
         return
@@ -452,10 +469,10 @@ def view_productivity(panel: pd.DataFrame) -> None:
     st.caption(tr("Real value added per hour worked, nine NACE sections (real estate excluded; public administration, education and health included). Only growth is compared across countries.",
                   "Valore aggiunto reale per ora lavorata, nove sezioni NACE (escluso immobiliare; pubblica amministrazione, istruzione e sanità incluse). Si confrontano solo le crescite."))
     s = sectors_df()
-    a, b = st.slider(tr("Period", "Periodo"), 2005, 2023, (2005, 2019))
     agg = D.aggregate_productivity(s)
     cover = agg[[c for c in agg if c in D.EU27_ISO3]].notna().sum(axis=1)
     agg = agg.loc[:cover[cover >= 20].index.max()]
+    a, b = st.slider(tr("Period", "Periodo"), 2005, int(agg.index.max()), (2005, 2019))
     st.plotly_chart(C.line_fig(agg, tr("Real output per hour, nine sections", "Produzione reale per ora, nove sezioni"), "EUR (2020 prices) per hour", highlights=["DEU", "FRA", "ESP"], rebase=True, years=(a, int(agg.index.max()))), use_container_width=True)
     p = s.pivot_table(index="iso3", columns=["nace_r2", "year"], values="prod")
     g = pd.DataFrame({n: np.log(p[(n, b)] / p[(n, a)]) / (b - a) * 100 for n in D.NINE_SECTIONS})
@@ -590,9 +607,9 @@ def view_higher_ed(panel: pd.DataFrame) -> None:
 
 
 def view_long(panel: pd.DataFrame) -> None:
-    st.header(tr("Long history (1960-2024)", "Lungo periodo (1960-2024)"))
-    st.caption(tr("AMECO series in national currency: compare countries through indices or ratios, not raw levels.", "Serie AMECO in valuta nazionale: confronta i paesi con indici o rapporti, non con livelli."))
     lh = long_df()
+    st.header(tr(f"Long history ({lh.year.min()}-{lh.year.max()})", f"Lungo periodo ({lh.year.min()}-{lh.year.max()})"))
+    st.caption(tr("AMECO series in national currency: compare countries through indices or ratios, not raw levels.", "Serie AMECO in valuta nazionale: confronta i paesi con indici o rapporti, non con livelli."))
     names = sorted(lh.variable.unique())
     ratio = {"gdp_real_per_head_ncu", "gdp_real_per_hour_ncu", "gdp_real_ncu_bn", "gdp_nominal_ncu_bn", "gov_debt_ncu_bn", "gfcf_nominal_ncu_bn", "gov_gfcf_nominal_ncu_bn", "comp_per_employee_nominal_th", "population_th", "employment_th", "hours_total_m"}
     var = st.selectbox(tr("Series", "Serie"), names, index=names.index("gdp_real_per_head_ncu"), format_func=label)

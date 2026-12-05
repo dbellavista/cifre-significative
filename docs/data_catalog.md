@@ -24,7 +24,7 @@ Provenance of every download (URL, source update date, timestamp) is in `data/ra
 | file | content |
 |---|---|
 | `regional.parquet` | NUTS2 regions, long format: 26 indicators (table below) |
-| `highfreq.parquet` | monthly and quarterly series, long format with period label and period-end date: 18 indicators (table below) |
+| `highfreq.parquet` | monthly and quarterly series, long format with period label and period-end date: 24 indicators (table below) |
 | `sectors.parquet` | industry value added (real and nominal) and hours, 10 NACE sections |
 | `spending.parquet` | government spending by function (COFOG) and by economic nature |
 | `pensions_oecd_2024.parquet` | OECD pension design cross-section (replacement rates, retirement ages) |
@@ -81,6 +81,12 @@ Provenance of every download (URL, source update date, timestamp) is in `data/ra
 | q_gdp_growth | output | Eurostat `namq_10_gdp` | unit=CLV_PCH_PRE, s_adj=SCA, na_item=B1GQ | real GDP, % change on previous quarter | Q |
 | q_employment_ths | labour | Eurostat `namq_10_a10_e` | unit=THS_PER, s_adj=SCA, nace_r2=TOTAL, na_item=EMP_DC | employed persons (domestic concept), thousands | Q |
 | q_hours_ths | labour | Eurostat `namq_10_a10_e` | unit=THS_HW, s_adj=SCA, nace_r2=TOTAL, na_item=EMP_DC | hours worked, thousands | Q |
+| q_employment_rate_20_64 | labour | Eurostat `lfsi_emp_q` | indic_em=EMP_LFS, s_adj=SA, sex=T, age=Y20-64, unit=PC_POP | LFS employment rate 20-64, % of population, seasonally adjusted (annual counterpart: employment_rate_20_64) | Q |
+| q_employment_rate_20_64_male | gender | Eurostat `lfsi_emp_q` | indic_em=EMP_LFS, s_adj=SA, sex=M, age=Y20-64, unit=PC_POP | men, seasonally adjusted | Q |
+| q_employment_rate_20_64_female | gender | Eurostat `lfsi_emp_q` | indic_em=EMP_LFS, s_adj=SA, sex=F, age=Y20-64, unit=PC_POP | women, seasonally adjusted | Q |
+| q_part_time_female_20_64 | gender | Eurostat `lfsq_eppga` | unit=PC, sex=F, age=Y20-64 | % of employed women 20-64 in part time; not seasonally adjusted (average four quarters) | Q |
+| q_managers_female_ths | gender | Eurostat `lfsq_egais` | unit=THS_PER, wstatus=EMP, age=Y15-64, isco08=OC1, sex=F | women managers (ISCO 1), 15-64, thousands; not seasonally adjusted | Q |
+| q_managers_total_ths | gender | Eurostat `lfsq_egais` | unit=THS_PER, wstatus=EMP, age=Y15-64, isco08=OC1, sex=T | all managers (ISCO 1), 15-64, thousands; not seasonally adjusted | Q |
 | q_labour_cost_yoy | wages | Eurostat `lc_lci_r2_q` | s_adj=CA, unit=PCH_SM, nace_r2=B-S, lcstruct=D1_D4_MD5 | hourly labour cost index, % change on same quarter a year earlier | Q |
 
 ## Indicators in the panel

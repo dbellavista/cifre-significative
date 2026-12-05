@@ -10,7 +10,8 @@ NOTEBOOKS["09_governance_evasion"] = [
     ("wgi_control_of_corruption", "Control of corruption", "score 0-100"),
     ("vat_compliance_gap_pct", "VAT compliance gap", "% of VAT due"),
 ], ncols=3, name="09_governance_overview")
-w = wide(panel, "vat_compliance_gap_pct"); print("VAT gap Italy:", w[ITALY].loc[[2013, 2019, 2023]].round(1).to_dict(), "| median of others:", eu_median_ex_italy(w).loc[[2013, 2019, 2023]].round(1).to_dict(), "| rank 2023:", italy_rank(w, 2023))'''),
+w = wide(panel, "vat_compliance_gap_pct"); print("VAT gap Italy:", w[ITALY].loc[[2013, 2019, 2023, 2024]].round(1).to_dict(), "| median of others:", eu_median_ex_italy(w).loc[[2013, 2019, 2023, 2024]].round(1).to_dict(), "| rank 2023:", italy_rank(w, 2023), "| rank 2024:", italy_rank(w, 2024))
+print("VAT gap 2024, peers:", w.loc[2024, ["DEU", "FRA", "ESP", "ROU"]].round(1).to_dict())'''),
     (C, '''# Do cleaner/more effective governments collect more of the VAT due? (2023; EU27, Luxembourg excluded as unreliable in the source)
 x = wide(panel, "wgi_control_of_corruption", EU27_ISO3).loc[2023]; y = wide(panel, "vat_compliance_gap_pct", EU27_ISO3).loc[2023]
 fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))
@@ -89,7 +90,7 @@ print("Non-observed economy: %.1f%% of GDP in 2011, peak %.1f%% in %d, %.1f%% in
 
 NOTEBOOKS["09_governance_evasion"].append((M, """## Takeaways
 - **Governance scores sit below the northern peers and near the southern ones.** In 2024 Italy scores 69 on government effectiveness (2005: 61; median of the other members 75), 59 on control of corruption (unchanged since 2005; Germany 84, France 73, Spain 63), 67 on regulatory quality (2005: 72) and 68 on rule of law. These are perception-based composites, recalculated under the World Bank's 2025 methodology.
-- **VAT compliance gap:** Italy's fell from 27.6% of VAT due in 2013 to 15.0% in 2023, the 5th highest of 26 countries with data, versus an 8.0% median (Germany 9.7%, France 5.6%, Spain 7.6%, Romania 30.0%). The improvement coincides with electronic invoicing, but this series does not prove the cause.
+- **VAT compliance gap:** Italy's fell from 27.6% of VAT due in 2013 to 15.0% in 2023, the 5th highest of 26 countries with data, versus an 8.0% median (Germany 9.7%, France 5.6%, Spain 7.6%, Romania 30.0%). The latest year, 2024, has fewer countries: Italy 15.3%, the 3rd highest of 22, against a 9.0% median (Germany 9.7%, France 7.4%, Spain 9.7%, Romania 29.5%). The improvement coincides with electronic invoicing, but this series does not prove the cause.
 - Across the EU27 the VAT gap is only moderately related to control of corruption (correlation -0.35 in 2023), and government effectiveness tracks income closely (0.80, driven partly by Luxembourg and Ireland). These are cross-sections, not causal tests.
 - **Public procurement (2021-2024):** Italy's share of single-bidder contracts was 34% in 2024 against a 27% median of the other members (10th highest of 26; 37% in 2022-23); direct awards are low (3% vs 5%), but decisions take 123 days vs a 74-day median (4th slowest of 27; 172 days in 2023).
 - **Not yet available:** a harmonised income/corporate tax gap and any direct measure of spending waste."""))

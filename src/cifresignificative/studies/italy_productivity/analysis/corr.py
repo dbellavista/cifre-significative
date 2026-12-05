@@ -19,7 +19,19 @@ from cifresignificative.studies.italy_productivity.analysis.data import (
 
 COUNTRIES = [*EU27_ISO3, *BENCHMARKS]
 BAD_FLAGS = ("b", "p", "backcast", "linked")  # series breaks, provisional values, back-casts, spliced approximations
+# One-letter Eurostat codes combine ("bp", "bep", "bd", "ep"): those entries are matched by character, the project's word flags whole.
+FLAG_WORDS = frozenset({"backcast", "linked"})
 IRELAND = "IRL"  # GDP-type series distorted by multinationals
+
+
+def flagged(flags: pd.Series, drop_flags=BAD_FLAGS) -> pd.Series:
+    """True where a flag should be dropped: a word flag (`FLAG_WORDS`) listed in `drop_flags`, or a Eurostat code containing any of
+    the one-letter entries of `drop_flags` (so "bep" is dropped for "b" or "p"). Other word flags are never split into characters."""
+    f = flags.fillna("").astype(str)
+    words = {x for x in drop_flags if x in FLAG_WORDS or len(x) > 1}
+    chars = "".join(x for x in drop_flags if len(x) == 1)
+    is_word = f.isin(FLAG_WORDS)
+    return f.isin(words) | (~is_word & f.map(lambda v: any(c in v for c in chars)))
 
 
 def panel_matrix(panel: pd.DataFrame, drop_flags=BAD_FLAGS, years: tuple[int, int] | None = None, countries=None) -> pd.DataFrame:
@@ -28,7 +40,7 @@ def panel_matrix(panel: pd.DataFrame, drop_flags=BAD_FLAGS, years: tuple[int, in
     d = before_breaks(panel)
     d = d[d.iso3.isin(countries or COUNTRIES)]
     if drop_flags:
-        d = d[~d.flag.isin(drop_flags)]
+        d = d[~flagged(d.flag, drop_flags)]
     if years:
         d = d[d.year.between(*years)]
     return d.pivot_table(index=["iso3", "year"], columns="indicator", values="value")
@@ -293,22 +305,66 @@ def italy_gap_series(panel: pd.DataFrame, indicator: str) -> pd.Series:
     return (w[ITALY] - eu_median_ex_italy(w)).dropna()
 
 
-def italy_gap_corr(panel: pd.DataFrame, target: str, indicators=None, n_min: int = 12, q: float = 0.05) -> pd.DataFrame:
+def _gdp_ratio(x: str) -> bool:
+    return x.endswith("_pct_gdp")
+
+
+def _gdp_measure(x: str) -> bool:
+    return x.startswith(("gdp_", "wb_gdp_"))
+
+
+def shares_gdp(a: str, b: str) -> bool:
+    """True when one indicator is a ratio to GDP and the other a GDP measure, or both are ratios to GDP: GDP moves both sides, so a
+    correlation between their changes can come from the shared denominator alone (the caveat behind E7's GDP-control column)."""
+    return (_gdp_ratio(a) and (_gdp_ratio(b) or _gdp_measure(b))) or (_gdp_ratio(b) and _gdp_measure(a))
+
+
+def italy_gap_changes(panel: pd.DataFrame, indicator: str, min_share: float = 0.7) -> pd.Series:
+    """Year-on-year change of Italy's gap to the median of the other EU27 members, on constant membership: for each year t the median
+    is taken over the members with a value in both t-1 and t, so a member entering, leaving or losing a flagged year cannot move the
+    gap by itself. A year is left empty when fewer than `min_share` of the members that ever report the series qualify."""
+    from cifresignificative.studies.italy_productivity.analysis.data import wide
+    w = wide(panel, indicator, EU27_ISO3)
+    if ITALY not in w:
+        return pd.Series(dtype=float)
+    others = w.drop(columns=ITALY)
+    needed = max(3, int(np.ceil(min_share * others.notna().any().sum())))
+    out = {}
+    for t0, t1 in zip(w.index[:-1], w.index[1:]):
+        if t1 != t0 + 1 or pd.isna(w.at[t0, ITALY]) or pd.isna(w.at[t1, ITALY]):
+            continue
+        both = others.loc[[t0, t1]].dropna(axis=1)
+        if both.shape[1] >= needed:
+            out[t1] = (w.at[t1, ITALY] - both.loc[t1].median()) - (w.at[t0, ITALY] - both.loc[t0].median())
+    return pd.Series(out, dtype=float)
+
+
+def italy_gap_corr(panel: pd.DataFrame, target: str, indicators=None, n_min: int = 12, q: float = 0.05, drop_flags=BAD_FLAGS) -> pd.DataFrame:
     """E5: which indicators' Italy-vs-EU gaps move with the gap in `target`? Spearman on year-on-year changes of the gaps
-    (gap levels trend, so correlating them would be spurious), BH-FDR over the indicators tested."""
-    gaps = {i: italy_gap_series(panel, i) for i in (indicators or sorted(panel.indicator.unique()))}
-    t = gaps[target].diff() if target in gaps else italy_gap_series(panel, target).diff()
+    (gap levels trend, so correlating them would be spurious), BH-FDR over the indicators tested.
+
+    As in `panel_matrix`, years after a series break and flagged observations (`drop_flags`) are dropped first, and each change is
+    taken on constant membership (`italy_gap_changes`). Counts and amounts (`size_scaled`) are left out, as in E3: a gap in thousands
+    of people measures country size. `shares_gdp` marks pairs where GDP sits on both sides (a ratio to GDP against GDP per head):
+    their co-movement can come from the denominator alone, not from the numerators (the caveat of E7's GDP control)."""
+    panel = before_breaks(panel)
+    if drop_flags:
+        panel = panel[~flagged(panel.flag, drop_flags)]
+    inds = [i for i in (indicators or sorted(panel.indicator.unique())) if i == target or i not in set(size_scaled([i]))]
+    changes = {i: italy_gap_changes(panel, i) for i in inds}
+    t = changes[target] if target in changes else italy_gap_changes(panel, target)
     rows = []
-    for i, g in gaps.items():
+    for i, g in changes.items():
         if i == target or is_trivial_pair(i, target):
             continue
-        d = pd.concat([t, g.diff()], axis=1, keys=["t", "g"]).dropna()
+        d = pd.concat([t, g], axis=1, keys=["t", "g"]).dropna()
         if len(d) < n_min:
             continue
         r, p = _corr(d.t.to_numpy(), d.g.to_numpy(), "spearman")
         if not np.isnan(r):
             rows.append((target, i, len(d), r, p))
     out = fdr(pd.DataFrame(rows, columns=["target", "indicator", "n", "rho", "p"]), q)
+    out["shares_gdp"] = [shares_gdp(target, i) for i in out.indicator]
     return out.reindex(out.rho.abs().sort_values(ascending=False).index).reset_index(drop=True)
 
 

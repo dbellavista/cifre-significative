@@ -198,6 +198,40 @@ def annual_investment_flows(projects_df: pd.DataFrame, demo_df: pd.DataFrame, ba
     return agg.drop(columns=["pop_total"]).sort_values(["comune_id", "year"], ignore_index=True)
 
 
+def opencoesione_2127_by_comune(projects_2127_df: pd.DataFrame, demo_df: pd.DataFrame, ref_year: int = 2024) -> pd.DataFrame:
+    """OpenCoesione 2021-2027 allocations and payments per municipality, in **nominal** euro per resident of `ref_year`.
+
+    The cycle is still open and its projects carry no start dates, so the amounts cannot be deflated (unlike `summarize_investments_by_comune`, whose deflator would
+    silently fall back to a default year). Every project row of a municipality counts, as in `claims.py` (`oc2127_pc`).
+    """
+    pop_map = (
+        demo_df[demo_df["year"] == ref_year][["comune_id", "pop_total"]]
+        .drop_duplicates("comune_id")
+        .set_index("comune_id")["pop_total"]
+    )
+    records = []
+    for cid, grp in projects_2127_df.groupby("comune_id"):
+        cid_s = str(cid)
+        pop = float(pop_map.get(cid_s, np.nan))
+        alloc = float(grp["allocated_eur"].sum())
+        disb = float(grp["disbursed_eur"].sum())
+        status_col = "status" if "status" in grp.columns else "stato_progetto"
+        is_done = grp[status_col].astype(str).str.lower().isin(["concluso", "liquidato"])
+        records.append({
+            "comune_id": cid_s,
+            "comune": COMUNI_BY_ID[cid_s].name if cid_s in COMUNI_BY_ID else cid_s,
+            "pop": pop,
+            "n_projects": len(grp),
+            "allocated_total_eur": alloc,
+            "disbursed_total_eur": disb,
+            "allocated_pc": alloc / pop if pop > 0 else np.nan,
+            "disbursed_pc": disb / pop if pop > 0 else np.nan,
+            "disbursement_rate_pct": (disb / alloc * 100.0) if alloc > 0 else np.nan,
+            "completion_rate_pct": float(is_done.mean() * 100.0),
+        })
+    return pd.DataFrame(records).sort_values("allocated_pc", ascending=False, ignore_index=True)
+
+
 def summarize_opencoesione_2127_benchmarks(
     projects_2127_df: pd.DataFrame,
     demo_df: pd.DataFrame,
@@ -206,37 +240,7 @@ def summarize_opencoesione_2127_benchmarks(
     ref_year: int = 2024,
 ) -> pd.DataFrame:
     """Benchmark OpenCoesione 2021-2027 project allocations (nominal euro; the cycle is still open), disbursement and completion rates against peers."""
-    pop_map = (
-        demo_df[demo_df["year"] == ref_year][["comune_id", "pop_total"]]
-        .drop_duplicates("comune_id")
-        .set_index("comune_id")["pop_total"]
-    )
-    df = projects_2127_df.copy()
-
-    records = []
-    for cid, grp in df.groupby("comune_id"):
-        cid_s = str(cid)
-        pop = float(pop_map.get(cid_s, np.nan))
-        # Nominal euro: the open cycle has no start dates to deflate with.
-        alloc = float(grp["allocated_eur"].sum())
-        disb = float(grp["disbursed_eur"].sum())
-        n_proj = len(grp)
-        status_col = "status" if "status" in grp.columns else "stato_progetto"
-        is_done = grp[status_col].astype(str).str.lower().isin(["concluso", "liquidato"])
-
-        records.append({
-            "comune_id": cid_s,
-            "pop": pop,
-            "n_projects": n_proj,
-            "allocated_total_eur": alloc,
-            "disbursed_total_eur": disb,
-            "allocated_pc": alloc / pop if pop > 0 else np.nan,
-            "disbursed_pc": disb / pop if pop > 0 else np.nan,
-            "disbursement_rate_pct": (disb / alloc * 100.0) if alloc > 0 else np.nan,
-            "completion_rate_pct": float(is_done.mean() * 100.0),
-        })
-
-    muni_df = pd.DataFrame(records)
+    muni_df = opencoesione_2127_by_comune(projects_2127_df, demo_df, ref_year=ref_year)
     focal = muni_df[muni_df["comune_id"] == focal_id]
     if focal.empty:
         return pd.DataFrame()

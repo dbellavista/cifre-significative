@@ -150,53 +150,53 @@ plt.tight_layout()
 plt.show()'''),
     (M, """## 5. The May 2023 Flood: Descriptive Comparison (2022–2025)
 
-Municipalities are grouped by how Allegato 1 of D.L. 61/2023 lists them: whole territory (Cesena, Forlì, Faenza, Ravenna), part of the territory (Imola, Bologna) and not listed (Rimini, Reggio nell'Emilia, Parma, Modena, Piacenza, Carpi, Ferrara). A listing is a legal perimeter, not a measure of damage, and this is not a causal design.
+Municipalities are grouped by how Allegato 1 of D.L. 61/2023 lists them: whole territory (Cesena, Forlì, Faenza, Ravenna), part of the territory (Imola, Bologna) and not listed (Rimini, Reggio nell'Emilia, Parma, Modena, Piacenza, Carpi, Ferrara). A listing is a legal perimeter, not a measure of damage, and this is not a causal design. Group medians leave Cesena out (it is shown on its own row), so the whole-territory median is over Forlì, Faenza and Ravenna (n = 3).
 - **Income (MEF IRPEF 2022 $\\to$ 2023).**
 - **Capital cash payments, all purposes (SIOPE):** from 2022 and from a 2019–21 base. PNRR works ran in the same years, and nothing here identifies reconstruction money.
 - **Employment and units (ASIA 2022 $\\to$ 2024):** with and without food manufacturing, because of Cesena's 2022 break.
 - **Net migration (ISTAT):** internal plus international."""),
-    (C, '''print("1. Multi-Tier Flood Impact Comparison (Median Values across Tiers):")
+    (C, '''print("1. Medians by D.L. 61/2023 group, Cesena excluded (Cesena on its own row):")
 display(flood_tiers[[
-    "tier_label", "n_municipalities",
+    "tier_label", "n_municipalities", "municipalities",
     "income_growth_22_23_pct_median", "taxpayer_growth_22_23_pct_median",
     "capitale_cassa_pc_2022_median", "capitale_cassa_pc_2024_median", "capitale_cassa_growth_22_24_pct_median",
-    "emp_growth_22_24_pct_median", "units_growth_23_24_pct_median", "real_va_growth_22_23_pct_median",
+    "emp_growth_22_24_pct_median", "emp_growth_x10_22_24_pct_median", "units_growth_23_24_pct_median", "real_va_growth_22_23_pct_median",
     "net_migr_rate_2023_median", "net_migr_rate_2024_median", "pop_growth_22_25_pct_median",
 ]].round(2))
 
-print("\\n2. City-Level Shock & Resilience Profile across Severely Impacted Poles vs Controls:")
+print("\\n2. City-level values by D.L. 61/2023 group:")
 display(flood_df[[
     "comune_name", "flood_tier",
     "income_growth_22_23_pct", "taxpayer_growth_22_23_pct",
     "capitale_cassa_pc_2022", "capitale_cassa_pc_2024", "capitale_cassa_growth_22_24_pct",
-    "emp_growth_22_24_pct", "units_growth_23_24_pct", "real_va_growth_22_23_pct",
+    "emp_growth_22_24_pct", "emp_growth_x10_22_24_pct", "units_growth_23_24_pct", "real_va_growth_22_23_pct",
     "net_migr_rate_2023", "pop_growth_22_25_pct",
 ]].round(2))
 
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.0, 5.0))
 
-# Left panel: Capital Reconstruction Cash Surge (2022 vs 2024)
+# Left panel: capital payments, all purposes, 2022 and 2024 (whole-territory group)
 sub_sev = flood_df[flood_df["flood_tier"] == "whole_territory"].sort_values("capitale_cassa_pc_2024", ascending=False)
 x = np.arange(len(sub_sev))
 w = 0.35
-ax1.bar(x - w/2, sub_sev["capitale_cassa_pc_2022"], width=w, color=PEER_C, label="2022 (Pre-flood baseline)")
-ax1.bar(x + w/2, sub_sev["capitale_cassa_pc_2024"], width=w, color=ITALY_C, label="2024 (Reconstruction outlays)")
+ax1.bar(x - w/2, sub_sev["capitale_cassa_pc_2022"], width=w, color=PEER_C, label="2022")
+ax1.bar(x + w/2, sub_sev["capitale_cassa_pc_2024"], width=w, color=ITALY_C, label="2024")
 ax1.set_xticks(x)
 ax1.set_xticklabels(sub_sev["comune_name"], rotation=15, ha="right", fontsize=9)
-ax1.set_ylabel("Capital Cash Outlays (EUR / resident)")
-ax1.set_title("Reconstruction Cash Outlay Wave (MEF RGS SIOPE 2022 vs 2024)", fontsize=10)
+ax1.set_ylabel("Capital cash payments, all purposes (EUR / resident)")
+ax1.set_title("Capital payments, whole-territory group (SIOPE, 2022 and 2024)", fontsize=10)
 ax1.legend(fontsize=8.5)
 
-# Right panel: Income shock vs Employment Resilience
+# Right panel: income change and employment change without food manufacturing (Cesena's 2022 register break)
 for _, r in flood_df.iterrows():
     c = ITALY_C if r["is_cesena"] else (EU_C if r["flood_tier"] == "whole_territory" else PEER_C)
-    ax2.scatter(r["income_growth_22_23_pct"], r["emp_growth_22_24_pct"], color=c, s=70, zorder=3)
-    ax2.text(r["income_growth_22_23_pct"] + 0.15, r["emp_growth_22_24_pct"], r["comune_name"], fontsize=8, va="center")
+    ax2.scatter(r["income_growth_22_23_pct"], r["emp_growth_x10_22_24_pct"], color=c, s=70, zorder=3)
+    ax2.text(r["income_growth_22_23_pct"] + 0.15, r["emp_growth_x10_22_24_pct"], r["comune_name"], fontsize=8, va="center")
 ax2.axvline(0, color="gray", lw=0.8, ls="--")
 ax2.axhline(0, color="gray", lw=0.8, ls="--")
 ax2.set_xlabel("Real Mean IRPEF Income Growth 2022->2023 (%)")
-ax2.set_ylabel("Private Employment Growth 2022->2024 (%)")
-ax2.set_title("Income Shock vs. Employment Resilience (2022-2024)", fontsize=10)
+ax2.set_ylabel("Employment change 2022->2024, without food manufacturing (%)")
+ax2.set_title("Income and employment changes by city (2022-2024)", fontsize=10)
 
 plt.tight_layout()
 plt.show()'''),
@@ -231,7 +231,7 @@ print("Municipalities above 40k taxpayers:", sorted(er_all.loc[er_all["taxpayers
 - **Size classes in Emilia-Romagna (descriptive).** Of the 316 other municipalities (13 merged ones drop out), 110 grew more than Cesena, all with fewer than 40k taxpayers; none of the 12 above 40k did (they are the 12 peers). The class median falls from +8.34% under 2k taxpayers to -0.90% above 40k, and the standard deviation from 8.39 to 1.63 points.
 - **Synthetic control (`sensitive`).** The mean-income gap is the largest of the 13 at the end, but it is already present before 2019 and rests on one donor. On the RMSPE ratio it is mid-table. The median-income, employment and unit-size results are weak or inherit the food-sector break.
 - **Lagged fixed effects.** No discoveries. With 13 cities this has little power, so it does not show that budgets have no effect. The test also over-rejects on shuffled data, so it could not support a positive result.
-- **Flood (`sensitive`; the income shock is `retracted`).** No visible income shock in any group: the earlier fall in Faenza and Imola came from a blank bracket in the source. Capital payments rose in most cities, with listed cities higher, and nothing identifies reconstruction money.
+- **Flood (`sensitive`; the income shock is `retracted`).** No visible income shock in any group: the earlier fall in Faenza and Imola came from a blank bracket in the source. Capital payments rose in most cities, more in the whole-territory group (medians without Cesena, over Forlì, Faenza and Ravenna) than in the other two, and nothing identifies reconstruction money.
 - **Limits.** All statements are descriptive associations for one municipality, never causal claims. The figures are in the table below and in `reports/findings.md`, both computed by `analysis/claims.py`."""),
     (C, '''from cifresignificative.studies.cesena.analysis.claims import claims_for_notebook
 

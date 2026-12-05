@@ -26,6 +26,10 @@ INCOME_DIR = Path("data/raw/eurostat_income")
 SELFEMP_DIR = Path("data/raw/eurostat_selfemp")
 SIZE_DIR = Path("data/raw/eurostat_size")
 HIGHFREQ_DIR = Path("data/raw/eurostat_highfreq")
+AI_DIR = Path("data/raw/eurostat_ai")
+MARKUP_DIR = Path("data/raw/eurostat_markup")
+BD_DIR = Path("data/raw/eurostat_bd")
+ELECTRICITY_DIR = Path("data/raw/eurostat_electricity")
 FIRST_PERIOD = {"A": str(START_YEAR), "M": f"{START_YEAR}-01", "Q": f"{START_YEAR}-Q1"}
 MANIFEST = Path("data/raw/manifest.json")
 

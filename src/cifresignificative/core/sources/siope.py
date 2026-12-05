@@ -1,10 +1,10 @@
-"""SIOPE (Sistema Informativo sulle Operazioni degli Enti Pubblici) municipal and Unioni cash expenditure (`2016–2024`).
+"""SIOPE (Sistema Informativo sulle Operazioni degli Enti Pubblici) municipal and Unioni cash expenditure (`2016–2025`, plus the months of the year in progress).
 
 Combines the official MEF RGS BDAP SIOPE annual cash expenditure open datasets for Emilia-Romagna:
 `https://bdap-opendata.rgs.mef.gov.it/export/csv/{year}---Emilia-Romagna---SIOPE-Movimenti-cumulati-mensili-di-Spesa.csv`
 
 Provides:
-1. **Harmonized cash expenditure (`2016–2024`)** for the 13 ER benchmark municipalities down to the single economic macroaggregato:
+1. **Harmonized cash expenditure (`2016–2025`)** for the 13 ER benchmark municipalities down to the single economic macroaggregato:
    - `spese_correnti_cassa` (`Titolo 1`, `U1...`)
    - `spese_capitale_cassa` (`Titolo 2`, `U2...`)
    - `rimborso_prestiti_cassa` (`Titolo 4`, `U4...` from 2017; `U3` in the old 2016 codes) and `incremento_att_fin_cassa` (`Titolo 3`, `U3...` from 2017)
@@ -16,7 +16,8 @@ Provides:
    - `UNIONE DELLA ROMAGNA FAENTINA` (associated with Faenza `039010`)
    - `UNIONE DELLE TERRE D ARGINE` (associated with Carpi `036005`)
    - `NUOVO CIRCONDARIO IMOLESE` (associated with Imola `037032`)
-   - `UNIONE DI COMUNI DELLA ROMAGNA FORLIVESE UNIONE MONTANA` (associated with Forlì `040012`)
+   - `UNIONE DI COMUNI DELLA ROMAGNA FORLIVESE UNIONE MONTANA` (associated with Forlì `040012` until 2021: Forlì left on 1 January 2022; filed as
+     `UNIONE DEI COMUNI DELLA ROMAGNA FORLIVESE-UNIONE MONTANA` in 2016-2021, see `UNIONI_ALIASES`)
    - `UNIONE RUBICONE E MARE` (Comprensorio Cesenate)
 """
 from __future__ import annotations
@@ -37,7 +38,7 @@ truststore.inject_into_ssl()
 RAW_DIR = Path("data/raw/siope")
 BASE_URL = "https://bdap-opendata.rgs.mef.gov.it/export/csv/{year}---Emilia-Romagna---SIOPE-Movimenti-cumulati-mensili-di-{kind}.csv"  # kind: Spesa | Entrata
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/124.0 Safari/537.36"}
-YEARS = tuple(range(2016, 2025))
+YEARS = tuple(range(2016, 2026))  # closed years; the year in progress is read with `fetch_months`
 
 # Target municipalities in Emilia-Romagna (13 benchmark peers)
 MUNI_ENTITIES: dict[str, str] = {
@@ -66,59 +67,107 @@ UNIONI_ENTITIES: dict[str, tuple[str, str | None]] = {
     "nuovo_circondario_imolese": ("NUOVO CIRCONDARIO IMOLESE", "037032"),
 }
 
+# Other names under which BDAP files the same Unione (exact match, after stripping quotes): an unlisted name silently drops the entity for those years.
+UNIONI_ALIASES: dict[str, str] = {
+    "UNIONE DEI COMUNI DELLA ROMAGNA FORLIVESE-UNIONE MONTANA": "UNIONE DI COMUNI DELLA ROMAGNA FORLIVESE UNIONE MONTANA",  # name used in the 2016-2021 files
+}
+
+# Years in which the focal municipality belongs to its Unione (first, last; None = open). Forlì's withdrawal took effect on 1 January 2022 (statute of the
+# Unione di Comuni della Romagna forlivese, art. 1, BUR Emilia-Romagna n. 24 of 3 February 2022, after Unione council resolution n. 10 of 24 June 2020); it still
+# pays the Unione for some services by agreement afterwards, which then stays in its own spending.
+UNIONE_MEMBERSHIP: dict[str, tuple[int | None, int | None]] = {
+    "040012": (None, 2021),
+}
+
 # Reverse lookups for fast filtering
 MUNI_BY_NAME = {name: cid for cid, name in MUNI_ENTITIES.items()}
 UNIONI_BY_NAME = {tup[0]: (key, tup[1]) for key, tup in UNIONI_ENTITIES.items()}
-ALL_TARGET_NAMES = set(MUNI_BY_NAME).union(UNIONI_BY_NAME)
+ALL_TARGET_NAMES = set(MUNI_BY_NAME).union(UNIONI_BY_NAME).union(UNIONI_ALIASES)
+
+
+def is_unione_member(comune_id: str, year: int) -> bool:
+    """Whether `comune_id` belongs to its Unione in `year` (see `UNIONE_MEMBERSHIP`; municipalities without an entry are members in every year)."""
+    first, last = UNIONE_MEMBERSHIP.get(comune_id, (None, None))
+    return (first is None or year >= first) and (last is None or year <= last)
 
 
 def raw_path(year: int, raw_dir: Path = RAW_DIR, kind: str = "Spesa") -> Path:
     return raw_dir / (f"siope_emr_{year}_m12.parquet" if kind == "Spesa" else f"siope_entrate_emr_{year}_m12.parquet")
 
 
+def months_path(year: int, raw_dir: Path = RAW_DIR, kind: str = "Spesa") -> Path:
+    """All monthly cumulative rows of one year for the target entities (used for same-months comparisons of a year still in progress)."""
+    return raw_dir / (f"siope_emr_{year}_mesi.parquet" if kind == "Spesa" else f"siope_entrate_emr_{year}_mesi.parquet")
+
+
+def _stream_target_rows(year: int, kind: str, month: int | None) -> tuple[pd.DataFrame, str]:
+    """Stream the regional CSV (100+ MB) and keep the target entities' rows, for one cumulative month or for every month (`month=None`)."""
+    url = BASE_URL.format(year=year, kind=kind)
+    resp = requests.get(url, headers=UA, stream=True, timeout=120)
+    resp.raise_for_status()
+    target_month = f'"{year}/{month:02d}"' if month else None
+    lines: list[str] = []
+    for line in resp.iter_lines():
+        if not line:
+            continue
+        text = line.decode("utf-8", errors="ignore")
+        if not lines:
+            lines.append(text)  # header
+            continue
+        if target_month and target_month not in text:
+            continue
+        parts = text.split(";")
+        if len(parts) > 6 and parts[6].replace('"', "").strip() in ALL_TARGET_NAMES:
+            lines.append(text)
+    df = pd.read_csv(io.StringIO("\n".join(lines)), sep=";", low_memory=False, dtype=str)
+    df.columns = df.columns.str.replace('"', "").str.strip()
+    df = df.loc[:, ~df.columns.str.startswith("Unnamed")]
+    df["Importo cumulato"] = pd.to_numeric(df["Importo cumulato"], errors="coerce").fillna(0.0)
+    return df, url
+
+
 def fetch_year(year: int, raw_dir: Path = RAW_DIR, force: bool = False, kind: str = "Spesa") -> Path:
-    """Download and extract month 12 cumulative cash movements (`kind` = `Spesa` or `Entrata`) for target entities in year `year`."""
+    """Download and extract month 12 cumulative cash movements (`kind` = `Spesa` or `Entrata`) for target entities in year `year`.
+
+    Reuses the monthly file of the same year when present, so a year is downloaded once.
+    """
     raw_dir.mkdir(parents=True, exist_ok=True)
     out_path = raw_path(year, raw_dir, kind)
     if out_path.exists() and not force:
         return out_path
-
-    url = BASE_URL.format(year=year, kind=kind)
-    resp = requests.get(url, headers=UA, stream=True, timeout=120)
-    resp.raise_for_status()
-
-    lines: list[str] = []
-    target_month = f'"{year}/12"'
-    header: str | None = None
-
-    for i, line in enumerate(resp.iter_lines()):
-        if not line:
-            continue
-        text = line.decode("utf-8", errors="ignore")
-        if header is None:
-            header = text
-            lines.append(header)
-            continue
-        # Filter for December cumulative figures and target entities
-        if target_month in text:
-            parts = text.split(";")
-            if len(parts) > 6:
-                ente = parts[6].replace('"', "").strip()
-                if ente in ALL_TARGET_NAMES:
-                    lines.append(text)
-
-    if len(lines) <= 1:
-        # Fallback: if month 12 is missing (e.g. recent year), take the latest available month
-        pass
-
-    raw_csv = "\n".join(lines)
-    df = pd.read_csv(io.StringIO(raw_csv), sep=";", low_memory=False)
-    # Strip quotes from column names and string cells
-    df.columns = df.columns.str.replace('"', "").str.strip()
-    df["Importo cumulato"] = pd.to_numeric(df["Importo cumulato"], errors="coerce").fillna(0.0)
+    mp = months_path(year, raw_dir, kind)
+    if mp.exists() and not force:
+        df, url = month_rows(pd.read_parquet(mp), 12), BASE_URL.format(year=year, kind=kind)
+    else:
+        df, url = _stream_target_rows(year, kind, 12)
+    if df.empty:
+        raise ValueError(f"SIOPE {kind} {year}: no December rows for the target entities (year not closed yet?)")
     df.to_parquet(out_path, index=False)
     record(f"siope_emr_{year}" if kind == "Spesa" else f"siope_entrate_emr_{year}", source="MEF RGS BDAP", dataset=f"siope_emr_{kind.lower()}_{year}", url=url)
     return out_path
+
+
+def fetch_months(year: int, raw_dir: Path = RAW_DIR, force: bool = False, kind: str = "Spesa") -> Path:
+    """Download every monthly cumulative row of `year` for the target entities (a year in progress, or its comparison year)."""
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    out_path = months_path(year, raw_dir, kind)
+    if out_path.exists() and not force:
+        return out_path
+    df, url = _stream_target_rows(year, kind, None)
+    df.to_parquet(out_path, index=False)
+    record(f"siope_emr_{year}_mesi" if kind == "Spesa" else f"siope_entrate_emr_{year}_mesi", source="MEF RGS BDAP", dataset=f"siope_emr_{kind.lower()}_{year}_mesi", url=url)
+    return out_path
+
+
+def month_rows(df_raw: pd.DataFrame, month: int) -> pd.DataFrame:
+    """Rows of one cumulative month (`Anno/Mese calendario` = `YYYY/MM`) from a monthly file, ready for `parse_annual_summary` / `parse_revenue_summary`."""
+    col = df_raw["Anno/Mese calendario"].astype(str).str.replace('"', "").str.strip()
+    return df_raw[col.str.endswith(f"/{month:02d}")].copy()
+
+
+def last_month(df_raw: pd.DataFrame) -> int:
+    """Latest cumulative month present in a monthly file."""
+    return int(df_raw["Anno/Mese calendario"].astype(str).str.replace('"', "").str.strip().str[-2:].astype(int).max())
 
 
 def fetch_all(years: tuple[int, ...] = YEARS, raw_dir: Path = RAW_DIR, force: bool = False, kind: str = "Spesa") -> list[Path]:
@@ -136,6 +185,7 @@ def parse_annual_summary(df_raw: pd.DataFrame, year: int) -> pd.DataFrame:
     rows: list[dict] = []
     for ente, grp in df.groupby(ente_col):
         ente_str = str(ente).replace('"', "").strip()
+        ente_str = UNIONI_ALIASES.get(ente_str, ente_str)
         is_muni = ente_str in MUNI_BY_NAME
         cid = MUNI_BY_NAME.get(ente_str)
         unione_info = UNIONI_BY_NAME.get(ente_str)
@@ -207,6 +257,7 @@ def parse_revenue_summary(df_raw: pd.DataFrame, year: int) -> pd.DataFrame:
     rows: list[dict] = []
     for ente, grp in df.groupby("Descrizione Ente BDAP"):
         ente_str = str(ente).replace('"', "").strip()
+        ente_str = UNIONI_ALIASES.get(ente_str, ente_str)
         codes = grp["Codice Gestionale Enti Locali"].astype(str).str.strip()
         amounts = grp["Importo cumulato"]
 
@@ -279,8 +330,10 @@ def build_consolidated_panel(
     For municipalities belonging to an Unione di Comuni (*Cesena*, *Faenza*, *Carpi*, *Imola*, *Forlì*),
     adds the municipality's population share of the Unione's expenditure to its direct municipal expenditure, netting the transfers between the two:
     `spesa_consolidata = (spesa_comune - trasf_a_unione) + peso * (spesa_unione - trasf_a_comuni)`.
-    The shares are constants: against 2024 taxpayer shares they differ by 0.2 points (Cesena), 0.1 (Faenza), 0.9 (Carpi), 0.3 (Imola), 1.6 (Forlì).
+    The shares are constants: against 2024 taxpayer shares they differ by 0.2 points (Cesena), 0.1 (Faenza), 0.9 (Carpi), 0.3 (Imola), 1.6 (Forlì, a member only until 2021).
     Spending is split by population, not by actual use of the services, so the result is an approximation.
+    Membership changes over time (`UNIONE_MEMBERSHIP`): outside it the weight is 0 and nothing is netted, so the consolidated figure equals the direct one (Forlì from 2022).
+    A member year without an Unione row in the files (Imola 2016) gets missing consolidated values, not the direct ones: a missing Unione is not a zero Unione.
     """
     df = siope_df.copy()
 
@@ -309,7 +362,8 @@ def build_consolidated_panel(
     for _, row in munis.iterrows():
         y = int(row["year"])
         cid = str(row["comune_id"])
-        weight = UNIONE_WEIGHTS.get(cid, 0.0)
+        weight = UNIONE_WEIGHTS.get(cid, 0.0) if is_unione_member(cid, y) else 0.0
+        unione_missing = weight > 0 and (y, cid) not in unioni_by_focal.index
 
         u_correnti = 0.0
         u_capitale = 0.0
@@ -318,7 +372,7 @@ def build_consolidated_panel(
         net_correnti = 0.0
         net_capitale = 0.0
 
-        if (y, cid) in unioni_by_focal.index:
+        if weight > 0 and (y, cid) in unioni_by_focal.index:
             u_row = unioni_by_focal.loc[(y, cid)]
             if isinstance(u_row, pd.DataFrame):
                 u_row = u_row.iloc[0]
@@ -344,6 +398,10 @@ def build_consolidated_panel(
         rec["consolidated_personale_cassa_eur"] = rec["spesa_personale_cassa_eur"] + u_personale
         rec["consolidated_servizi_cassa_eur"] = rec["spesa_beni_servizi_cassa_eur"] + u_servizi
         rec["consolidated_totali_cassa_eur"] = rec["spese_totali_cassa_eur"] - net_correnti - net_capitale + u_correnti + u_capitale
+        if unione_missing:
+            for k in ("unione_correnti_share_eur", "unione_capitale_share_eur", "unione_personale_share_eur", "unione_servizi_share_eur", "netted_correnti_eur", "netted_capitale_eur",
+                      "consolidated_correnti_cassa_eur", "consolidated_capitale_cassa_eur", "consolidated_personale_cassa_eur", "consolidated_servizi_cassa_eur", "consolidated_totali_cassa_eur"):
+                rec[k] = np.nan
         cons_rows.append(rec)
 
     cons_df = pd.DataFrame(cons_rows)
@@ -391,6 +449,10 @@ if __name__ == "__main__":
     if cmd == "fetch":
         fetch_all()
         fetch_all(kind="Entrata")
+    elif cmd == "months":  # python -m cifresignificative.core.sources.siope months 2025 2026
+        for yr in map(int, sys.argv[2:]):
+            for k in ("Spesa", "Entrata"):
+                print(fetch_months(yr, kind=k))
     else:
         paths = build()
         for k, v in paths.items():

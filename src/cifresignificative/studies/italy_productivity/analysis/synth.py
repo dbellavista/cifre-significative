@@ -25,11 +25,14 @@ def rmspe(actual: pd.Series, synth: pd.Series, years: tuple[int, int]) -> float:
     return float(np.sqrt(np.mean((actual.loc[idx] - synth.loc[idx]) ** 2)))
 
 
-def placebo_ratios(panel: pd.DataFrame, units: list[str], pre: tuple[int, int], post: tuple[int, int]) -> pd.Series:
-    """Post/pre RMSPE ratio when each unit in turn is treated and the others form the donor pool (in-space placebo)."""
+def placebo_ratios(panel: pd.DataFrame, units: list[str], pre: tuple[int, int], post: tuple[int, int], treated: str | None = None) -> pd.Series:
+    """Post/pre RMSPE ratio when each unit in turn is treated and the others form the donor pool (in-space placebo).
+
+    With `treated`, that unit is left out of every placebo's donor pool (Abadie et al. 2010): a placebo built partly from the treated unit
+    inherits its post-period divergence. The treated unit's own ratio is the same either way."""
     out = {}
     for u in units:
-        others = [x for x in units if x != u]
+        others = [x for x in units if x != u and (u == treated or x != treated)]
         _, s = synthetic_control(panel, u, pre, others)
         out[u] = rmspe(panel[u], s, post) / max(rmspe(panel[u], s, pre), 1e-9)
     return pd.Series(out)

@@ -43,9 +43,10 @@ def test_association_finds_planted_effect_and_not_noise():
 
 
 def test_association_exclude_drops_countries():
-    pt, inst = _data(0.0, 3)
+    pt, inst = _data(2.0, 3)
     r = B.association(pt, inst, n_perm=200, exclude=("C00", "C01")).set_index("variable")
-    assert r.loc["cbc", "n"] == 22 and r.loc["cbc", "loo_sign_flips"] >= 0
+    assert r.loc["cbc", "n"] == 22 and r.loc["tud", "n"] == 22
+    assert r.loc["cbc", "loo_sign_flips"] == 0 and r.loc["cbc", "loo_min_abs_rho"] > 0.4  # a planted effect survives dropping any one country
 
 
 def test_shuffled_null_about_zero_discoveries():

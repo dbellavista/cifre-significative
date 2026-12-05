@@ -180,3 +180,41 @@ def test_gdp_control_and_real_pension_measure_separate_the_denominator():
     r = N.run_pension_real(pd.DataFrame(rows)).set_index(["id", "sample", "spec"])
     assert r.loc[("H6", "all members", "pension % of GDP"), "p"] < 0.01  # the ratio picks up the cycle
     assert r.loc[("H6", "all members", "real per person 65+"), "p"] > 0.05 and r.loc[("H7", "all members", "real per person 65+, GDP control"), "p"] > 0.05
+
+
+def test_flags_matched_by_character_and_words_whole():
+    f = pd.Series(["b", "p", "bp", "bep", "ep", "bd", "e", "d", "u", None, "backcast", "linked", "A"])
+    assert corr.flagged(f).tolist() == [True, True, True, True, True, True, False, False, False, False, True, True, False]
+    assert corr.flagged(f, ("b",)).tolist()[:6] == [True, False, True, True, False, True]
+    assert not corr.flagged(pd.Series(["backcast"]), ("b",)).iloc[0]  # a word flag is not split into characters
+
+
+def _gap_panel(values: dict[str, list[float]], years: range, flags: dict[tuple[str, int], str] | None = None) -> pd.DataFrame:
+    rows = [{"iso3": c, "year": y, "indicator": "x", "value": v, "flag": (flags or {}).get((c, y))} for c, vs in values.items() for y, v in zip(years, vs, strict=True)]
+    return pd.DataFrame(rows)
+
+
+def test_gap_changes_keep_the_same_members():
+    years = range(2010, 2014)
+    others = ["AUT", "BEL", "DEU", "DNK", "ESP", "FIN"]
+    vals = {"ITA": [0.0, 1.0, 2.0, 3.0], **{c: [8.0 + k] * 4 for k, c in enumerate(others)}}  # flat levels 8-13, median 10.5
+    vals["SWE"] = [np.nan, np.nan, 100.0, 100.0]  # enters in 2012 with a high level: a composition jump, not a change
+    g = corr.italy_gap_changes(_gap_panel(vals, years), "x")
+    assert np.allclose(g.to_numpy(), [1.0, 1.0, 1.0])  # Italy +1 a year, the others flat
+    naive = corr.italy_gap_series(_gap_panel(vals, years), "x").diff().dropna()
+    assert not np.allclose(naive.to_numpy(), 1.0)  # the plain difference of medians picks up Sweden's entry
+
+
+def test_gap_corr_drops_flagged_values_and_marks_gdp_denominators():
+    years = range(2000, 2021)
+    rng = np.random.default_rng(3)
+    others = ["AUT", "BEL", "DEU", "DNK", "ESP", "FIN", "FRA", "NLD"]
+    rows = []
+    for ind in ("gdp_real_pc", "gov_debt_pct_gdp", "noise_rate"):
+        for c in ["ITA", *others]:
+            for y in years:
+                rows.append({"iso3": c, "year": y, "indicator": ind, "value": rng.normal(), "flag": "bp" if (c == "ITA" and y == 2020) else None})
+    out = corr.italy_gap_corr(pd.DataFrame(rows), "gdp_real_pc", n_min=10)
+    assert (out.n == 19).all()  # Italy's last year (2020) carries the composite flag "bp": the 2019-20 change is lost (20 -> 19)
+    assert out.set_index("indicator").shares_gdp.to_dict() == {"gov_debt_pct_gdp": True, "noise_rate": False}
+    assert corr.shares_gdp("pension_spend_pct_gdp", "gdp_real_pc") and not corr.shares_gdp("neet_rate_15_29", "gdp_real_pc")

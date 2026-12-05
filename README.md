@@ -20,6 +20,7 @@ Un articolo per risultato; i numeri citati si ricalcolano con il codice di quest
 | Cifre significative (Italia) | [La regolamentazione dei mercati: nessuna conferma dai dati](https://danielebellavista.substack.com/p/la-regolamentazione-dei-mercati-nessuna) | `studies/italy_productivity/notebooks/35_regulation_productivity.ipynb` |
 | Cifre significative (Italia) | [Compensi reali sotto il 2005, produttività ferma](https://danielebellavista.substack.com/p/compensi-reali-sotto-il-2005-produttivita) | `studies/italy_productivity/notebooks/05_education_labour.ipynb`, `17_wages_productivity.ipynb` |
 | Cifre significative (Italia) | [Il colpo dell'inflazione sui salari contrattuali: chi ha perso di più](https://danielebellavista.substack.com/p/il-colpo-dellinflazione-sui-salari) | `studies/italy_productivity/notebooks/39_contract_timing.ipynb` |
+| Cifre significative (Italia) | [Il divario occupazionale è un divario femminile](https://danielebellavista.substack.com/p/il-divario-occupazionale-e-un-divario) | `studies/italy_productivity/notebooks/11_wages_gender.ipynb`, `18_gender_childcare_tax.ipynb` |
 | Cesena edition | [Cesena cresce? Dipende da cosa misuriamo](https://danielebellavista.substack.com/p/cesena-cresce-dipende-da-cosa-misuriamo) | `studies/cesena/notebooks/` |
 | Significant Figures (Cesena) | [Is Cesena growing? It depends on what we measure.](https://danielebellavista.substack.com/p/is-cesena-growing-it-depends-on-what) | `studies/cesena/notebooks/` |
 | Cesena edition | [I redditi crescono. E gli stipendi?](https://danielebellavista.substack.com/p/i-redditi-crescono-e-gli-stipendi) | `studies/cesena/notebooks/` |
@@ -30,7 +31,7 @@ Un articolo per risultato; i numeri citati si ricalcolano con il codice di quest
 | cartella | contenuto |
 |---|---|
 | `src/cifresignificative/` | pipeline (scarico, pulizia), analisi e cruscotto Streamlit |
-| `studies/italy_productivity/notebooks/` | 42 notebook eseguiti, con i risultati e le note a margine |
+| `studies/italy_productivity/notebooks/` | 43 notebook eseguiti, con i risultati e le note a margine |
 | `studies/italy_productivity/reports/findings.md` | sintesi dei risultati con numeri e limiti; i grafici sono in `studies/italy_productivity/reports/figures/` |
 | `studies/cesena/` | studio su Cesena: 6 notebook eseguiti, `reports/findings.md` (risultati con numeri e limiti), README con fonti e insidie, `reports/income_evidence/` (tabelle dei redditi usate nel post di lancio) |
 | `docs/` | metodologia, schema dei dati, catalogo degli indicatori, quadro delle analisi |

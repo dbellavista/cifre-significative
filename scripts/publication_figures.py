@@ -4,7 +4,7 @@ Figures are drawn for a phone screen (narrow, large text, few labels); see apply
 
 Usage: uv run python scripts/publication_figures.py [00 ...]   -> figures/NN_name.png; the numbers quoted in
 the post are printed so they can be re-checked against the notebooks before publishing.
-Add --lang en for published posts 00-02; --out PATH overrides the figure directory.
+Add --lang en for published posts 00-03; --out PATH overrides the figure directory.
 """
 import argparse
 import textwrap
@@ -135,7 +135,7 @@ def fig00_synth(lh) -> None:
     donors = [c for c in units if c != ITALY]; pre = (1970, 1994); yy = y.loc[1970:END, units]
     w, synth = synthetic_control(yy, ITALY, pre, donors)
     gap = yy[ITALY] - synth
-    ratios = placebo_ratios(yy, units, pre, (1995, END))
+    ratios = placebo_ratios(yy, units, pre, (1995, END), treated=ITALY)  # Italy is left out of the placebos' donor pools
     print(f"00 synthetic ({len(donors)} donors): weights", {k: round(v, 2) for k, v in w[w > 0.01].sort_values(ascending=False).items()},
           f"| RMSPE pre {rmspe(yy[ITALY], synth, pre):.1f} | gap 2005 {gap.loc[2005]:.1f}, {END} {gap.loc[END]:.1f} | ratio Italy {ratios[ITALY]:.1f} rank {int(ratios.rank(ascending=False)[ITALY])} of {len(ratios)}")
     fig, ax = plt.subplots(figsize=(5.4, 4.8))
@@ -147,7 +147,7 @@ def fig00_synth(lh) -> None:
     save(fig, "00_italia_sintetica")
     gaps: dict[str, pd.Series] = {}; pre_err: dict[str, float] = {}; post_err: dict[str, float] = {}  # every unit against its own mix of the others
     for u in units:
-        _, s = synthetic_control(yy, u, pre, [c for c in units if c != u]); gaps[u] = yy[u] - s; pre_err[u] = rmspe(yy[u], s, pre); post_err[u] = rmspe(yy[u], s, (1995, END))
+        _, s = synthetic_control(yy, u, pre, [c for c in units if c != u and (u == ITALY or c != ITALY)]); gaps[u] = yy[u] - s; pre_err[u] = rmspe(yy[u], s, pre); post_err[u] = rmspe(yy[u], s, (1995, END))
     cut = float(np.median(list(pre_err.values())))
     print(f"00 placebo split at the median pre-1995 error {cut:.2f}:")
     for u in sorted(units, key=lambda u: pre_err[u]): print(f"   {u} pre {pre_err[u]:.1f} post {post_err[u]:.1f} ratio {ratios[u]:.1f} gap {END} {gaps[u].loc[END]:.1f}")
@@ -541,13 +541,20 @@ SEC03_IT = {"D": "Elettricità e gas", "G47": "Commercio al dettaglio", "H49": "
 N_IT = {6: "sei", 7: "sette", 8: "otto"}
 
 
+def _rank03(rank: float, n: float | None = None) -> str:
+    """Rank label: Italian ordinal (1°, 13ª su 27) or English #1 / #13 of 27, which the label table translates."""
+    if LANG == "en":
+        return f"#{int(rank)}" if n is None else f"#{int(rank)} su {int(n)}"
+    return f"{int(rank)}°" if n is None else f"{int(rank)}° su {int(n)}"
+
+
 def fig03_position(pmr: pd.DataFrame) -> None:
     """Italy's PMR indicator against the median of the other members, ordered by Italy's excess, with Italy's rank."""
     pos = RGL.position(pmr, measures=list(POS03_IT), years=(S03_PMR,)).set_index("measure").loc[list(POS03_IT)]
     pos = pos.assign(diff=pos.italy - pos.median_others).sort_values("diff"); print("03 position:\n", pos.round(2).to_string())
     fig, ax = plt.subplots(figsize=(5.4, 5.4)); y = np.arange(len(pos))
     ax.barh(y, pos.italy, color=ITALY_C, height=0.6); ax.scatter(pos.median_others, y, marker="D", s=62, color=EU_C, zorder=3, edgecolor=SURFACE)
-    for i, (m, r) in enumerate(pos.iterrows()): ax.text(6.6, i, f"{r.italy:.1f} / {r.median_others:.1f}  ({int(r['rank'])}°)", va="center", ha="right", fontsize=10.5, color=INK)
+    for i, (m, r) in enumerate(pos.iterrows()): ax.text(6.6, i, f"{r.italy:.1f} / {r.median_others:.1f}  ({_rank03(r['rank'])})", va="center", ha="right", fontsize=10.5, color=INK)
     ax.set_yticks(y, [POS03_IT[m] for m in pos.index]); ax.set_xlim(0, 6.7); ax.set_xticks([0, 2, 4]); ax.grid(axis="y", visible=False); ax.set_xlabel("Indicatore OCSE (0-6, più alto = più restrittivo)", fontsize=11); _top_axis(ax, "Indicatore OCSE (0-6)")
     fig.suptitle(f"Regolamentazione dei mercati, {S03_PMR}\nItalia (barra), mediana degli altri (rombo)", x=0.02, ha="left", fontsize=12, fontweight="bold"); fig.tight_layout(); save(fig, "03_posizione")
 
@@ -568,7 +575,7 @@ def fig03_italy(it: pd.DataFrame) -> None:
     fig, ax = plt.subplots(figsize=(5.4, 4.0 + 0.1 * len(it))); y = np.arange(len(it))[::-1]
     ax.axvline(0, color=INK, lw=1.0); ax.scatter(it.growth_median_others_pct, y, marker="D", s=70, color=EU_C, zorder=3, edgecolor=SURFACE); ax.scatter(it.growth_italy_pct, y, s=90, color=ITALY_C, zorder=4, edgecolor=SURFACE)
     for yy, (_, r) in zip(y, it.iterrows(), strict=True): ax.plot([r.growth_median_others_pct, r.growth_italy_pct], [yy, yy], color="#c9ced6", lw=2.4, zorder=1); ax.text(4.9, float(yy), f"{r.growth_italy_pct:+.1f} / {r.growth_median_others_pct:+.1f}".replace("-", "−"), va="center", ha="left", fontsize=10.5, color=INK)
-    ax.set_yticks(y, [f"{r.lab} ({int(r.reg_rank)}° su {int(r.n)})" for _, r in it.iterrows()]); lo = min(-2.6, np.floor(it.growth_italy_pct.min()) - 0.6); ax.set_xlim(lo, 9.2); ax.set_xticks(np.arange(np.ceil(lo / 2) * 2, 5, 2)); ax.grid(axis="y", visible=False); ax.set_xlabel("Crescita della produttività oraria (% l'anno)", fontsize=11); _top_axis(ax, "% l'anno")
+    ax.set_yticks(y, [f"{r.lab} ({_rank03(r.reg_rank, r.n)})" for _, r in it.iterrows()]); lo = min(-2.6, np.floor(it.growth_italy_pct.min()) - 0.6); ax.set_xlim(lo, 9.2); ax.set_xticks(np.arange(np.ceil(lo / 2) * 2, 5, 2)); ax.grid(axis="y", visible=False); ax.set_xlabel("Crescita della produttività oraria (% l'anno)", fontsize=11); _top_axis(ax, "% l'anno")
     fig.suptitle("Dal 2005-07 al 2017-19, per settore\nItalia (cerchio), mediana degli altri (rombo)", x=0.02, ha="left", fontsize=12, fontweight="bold"); fig.tight_layout(); save(fig, "03_italia_settori")
 
 
@@ -576,7 +583,7 @@ def cover03(pmr: pd.DataFrame) -> None:
     """Share/preview image 1200x630: overall PMR in the latest wave, Italy near the median of the other EU members."""
     year = 2023
     p = RGL.position(pmr, measures=["PMR"], years=(year,)).iloc[0]; print(f"03 cover ({year}, overall PMR): Italy {p.italy:.2f}, median {p.median_others:.2f}, rank {p['rank']:.0f} of {p.n_eu:.0f}")
-    _cover("03", "Italia a metà classifica", f"Regolamentazione: indice OCSE, {year} (0-6)", [(f"Italia ({int(p['rank'])}ª su {int(p.n_eu)})", p.italy, ITALY_C), (f"Mediana altri {int(p.n_eu) - 1} UE", p.median_others, EU_C)], lambda v: f"{v:.2f}", max(p.italy, p.median_others))
+    _cover("03", "Italia a metà classifica", f"Regolamentazione: indice OCSE, {year} (0-6)", [(f"Italia ({int(p['rank'])}ª su {int(p.n_eu)})" if LANG == "it" else f"Italia (#{int(p['rank'])} su {int(p.n_eu)})", p.italy, ITALY_C), (f"Mediana altri {int(p.n_eu) - 1} UE", p.median_others, EU_C)], lambda v: f"{v:.2f}", max(p.italy, p.median_others))
 
 
 def fig04_wages(panel: pd.DataFrame, lh: pd.DataFrame) -> None:
@@ -790,14 +797,207 @@ def cover05(d: dict) -> None:
     _cover("05", "Salari contrattuali dietro i prezzi", "Dicembre 2021 - dicembre 2024", [("Salari contrattuali", nom, ITALY_C), ("Prezzi al consumo", p, EU_C)], lambda v: f"{v:+.1f}%".replace("-", "−"), p)
 
 
+def _r1(v: float) -> str:
+    """One decimal, half up (81.45 -> 81.5), so labels match the text whatever the binary representation."""
+    from decimal import ROUND_HALF_UP, Decimal
+    return str(Decimal(repr(round(float(v), 6))).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+
+Q06 = "2026-Q2"  # latest quarter of the seasonally adjusted LFS employment rates (lfsi_emp_q)
+L4_06 = ["2025-Q3", "2025-Q4", "2026-Q1", "2026-Q2"]  # last four quarters for the not seasonally adjusted series (part time, managers)
+
+
+def data06() -> dict:
+    """Post 06 uses the latest data of every series: quarterly LFS to Q06, annual Eurostat tables to their last year."""
+    from cifresignificative.studies.italy_productivity.analysis.hf import load_highfreq
+    panel = load_panel(); hf = load_highfreq(); hf = hf[hf.iso3.isin(EU27_ISO3)]
+    W = lambda n: wide(panel, n, EU27_ISO3); Q = lambda n: hf[hf.indicator == n].pivot(index="period", columns="iso3", values="value")
+    return {"W": W, "Q": Q, "m": Q("q_employment_rate_20_64_male"), "f": Q("q_employment_rate_20_64_female"), "t": Q("q_employment_rate_20_64")}
+
+
+def _vs06(s: pd.Series) -> tuple[float, float, int, int]:
+    """Italy, median of the other members, rank from the top and number of members with a value."""
+    s = s.dropna(); return float(s[ITALY]), float(s.drop(ITALY).median()), int(s.rank(ascending=False)[ITALY]), len(s)
+
+
+def fig06_employment(d: dict) -> None:
+    """Employment rate 20-64 in the latest quarter, Italy against the median of the other 26, for men and for women (dumbbells)."""
+    fig, ax = plt.subplots(figsize=(5.4, 2.8)); rows = []
+    it_t, md_t, rk_t, n_t = _vs06(d["t"].loc[Q06]); print(f"06 employment {Q06} total: Italy {it_t}, median {md_t}, rank {rk_t}/{n_t}")
+    for yy, (lab, w) in zip((1, 0), (("Uomini", d["m"]), ("Donne", d["f"])), strict=True):
+        it, md, rk, n = _vs06(w.loc[Q06]); rows.append((lab, it, md, f"{rk}/{n}"))
+        ax.plot([it, md], [yy, yy], color=INK2, lw=2, zorder=2); ax.scatter([md], [yy], color=EU_C, s=90, marker="D", zorder=3); ax.scatter([it], [yy], color=ITALY_C, s=110, zorder=3)
+        lo = it < md  # labels sit outside the segment so close values do not overlap
+        ax.annotate(f"{_r1(it)}%", (it, yy), xytext=(-9 if lo else 9, 12), textcoords="offset points", ha="right" if lo else "left", fontsize=12, fontweight="bold", color=ITALY_C); ax.annotate(f"{_r1(md)}%", (md, yy), xytext=(9 if lo else -9, 12), textcoords="offset points", ha="left" if lo else "right", fontsize=12, fontweight="bold", color=EU_C)
+        ax.annotate(f"{lab}: −{_r1(md - it)} punti", (90, yy), xytext=(0, -24), textcoords="offset points", ha="right", fontsize=11, color=INK)
+    print("06 fig employment:", rows, "(label, Italy, median of the other 26, rank from the top)")
+    ax.set(xlim=(50, 90), ylim=(-0.75, 1.5), yticks=[]); ax.set_xlabel("Tasso di occupazione 20-64, secondo trimestre 2026 (%)"); ax.spines[["left", "right", "top"]].set_visible(False)
+    ax.scatter([], [], color=ITALY_C, s=60, label="Italia"); ax.scatter([], [], color=EU_C, marker="D", s=50, label="Mediana degli altri 26"); ax.legend(loc="upper left", bbox_to_anchor=(0, 1.2), ncol=2, frameon=False, fontsize=10.5)
+    fig.tight_layout(); save(fig, "06_occupazione")
+
+
+def fig06_gap(d: dict) -> None:
+    """Employment gap men minus women, Italy and the median of the other 26, quarterly and seasonally adjusted from 2009-Q1 (first quarter with all 27) to Q06."""
+    g = d["m"] - d["f"]; g = g[g.notna().sum(axis=1) == len(EU27_ISO3)].loc[:Q06]; it = g[ITALY]; md = g.drop(columns=ITALY).median(axis=1); dist = it - md
+    x = pd.PeriodIndex(g.index, freq="Q").to_timestamp(how="end")
+    print(f"06 fig gap: {g.index[0]}-{g.index[-1]} ({len(g)} quarters, all 27); Italy {it.iloc[0]:.1f} -> {it.iloc[-1]:.1f}, median {md.iloc[0]:.2f} -> {md.iloc[-1]:.2f}; distance {dist.iloc[0]:.2f} -> {dist.iloc[-1]:.2f} (min {dist.min():.2f} {dist.idxmin()}, max {dist.max():.2f} {dist.idxmax()})")
+    f = d["f"].loc[g.index]; fd = f.drop(columns=ITALY).median(axis=1) - f[ITALY]; print(f"06 women's rate: Italy {f[ITALY].iloc[0]} -> {f[ITALY].iloc[-1]}, median {f.drop(columns=ITALY).median(axis=1).iloc[0]} -> {f.drop(columns=ITALY).median(axis=1).iloc[-1]}; distance {fd.iloc[0]:.2f} -> {fd.iloc[-1]:.2f}")
+    fig, ax = plt.subplots(figsize=(5.4, 3.8))
+    ax.plot(x, md.values, color=EU_C, lw=2.2); ax.plot(x, it.values, color=ITALY_C, lw=2.8)
+    ax.annotate(f"Italia {_r1(it.iloc[-1])}", (x[-1], it.iloc[-1]), xytext=(-4, 9), textcoords="offset points", ha="right", fontsize=11.5, fontweight="bold", color=ITALY_C)
+    ax.annotate(f"Mediana\n{_r1(md.iloc[-1])}", (x[-1], md.iloc[-1]), xytext=(-4, 9), textcoords="offset points", ha="right", fontsize=11.5, fontweight="bold", color=EU_C)
+    ax.set(ylim=(0, 29), ylabel="Punti percentuali"); ax.set_xticks([pd.Timestamp(f"{y}-01-01") for y in (2010, 2014, 2018, 2022, 2026)], ["2010", "2014", "2018", "2022", "2026"])
+    ax.set_title("Occupazione degli uomini meno quella delle donne\n20-64 anni, dati trimestrali", fontsize=12.5); fig.tight_layout(); save(fig, "06_divario")
+
+
+def fig06_indicators(d: dict) -> None:
+    """Involuntary part time and pension gap (annual, last year), part time and women among managers (last four quarters): Italy against the median of the other members (dumbbells)."""
+    Q = d["Q"]; mgr_f, mgr_t = Q("q_managers_female_ths").loc[L4_06], Q("q_managers_total_ths").loc[L4_06]
+    W = d["W"]; inv, pen = W("involuntary_part_time_female_15_64"), W("gender_pension_gap_65"); yi, yp = int(inv[ITALY].dropna().index.max()), int(pen[ITALY].dropna().index.max())
+    assert Q("q_part_time_female_20_64").loc[L4_06].notna().all().all() and mgr_f.notna().all().all() and mgr_t.notna().all().all(), "a member misses a quarter"
+    items = [(inv.loc[yi], f"Part-time involontario, {yi}\n(% delle donne in part-time)"), (Q("q_part_time_female_20_64").loc[L4_06].mean(), "Donne in part-time\n(% delle occupate)"),
+             (mgr_f.sum() / mgr_t.sum() * 100, "Donne tra i dirigenti\n(% dei dirigenti)"), (pen.loc[yp], f"Pensioni delle donne\npiù basse, {yp} (%)")]
+    fig, ax = plt.subplots(figsize=(5.4, 4.2)); out = []
+    for yy, (s, lab) in zip(range(len(items) - 1, -1, -1), items, strict=True):
+        it, md, rk, n = _vs06(s); out.append((lab.split("\n")[0], round(it, 2), round(md, 2), f"{rk}/{n}"))
+        ax.plot([it, md], [yy, yy], color=INK2, lw=2, zorder=2); ax.scatter([md], [yy], color=EU_C, s=80, marker="D", zorder=3); ax.scatter([it], [yy], color=ITALY_C, s=100, zorder=3)
+        hi = it >= md; ax.annotate(_r1(it), (it, yy), xytext=(9 if hi else -9, 0), textcoords="offset points", ha="left" if hi else "right", va="center", fontsize=11.5, fontweight="bold", color=ITALY_C)
+        ax.annotate(_r1(md), (md, yy), xytext=(-9 if hi else 9, 0), textcoords="offset points", ha="right" if hi else "left", va="center", fontsize=11.5, fontweight="bold", color=EU_C)
+    print("06 fig indicators:", out, "(label, Italy, median of the others, rank from the top/n); part time and managers:", L4_06)
+    ax.set_yticks(range(len(items) - 1, -1, -1), [lab for _, lab in items], fontsize=10.5); ax.set(xlim=(0, 56), ylim=(-0.6, len(items) - 0.4)); ax.set_xlabel("%")
+    ax.scatter([], [], color=ITALY_C, s=60, label="Italia"); ax.scatter([], [], color=EU_C, marker="D", s=50, label="Mediana degli altri"); ax.legend(loc="upper center", bbox_to_anchor=(0.35, -0.16), ncol=2, frameon=False, fontsize=10.5)
+    fig.tight_layout(); save(fig, "06_indicatori")
+
+
+def fig06_paygap(d: dict) -> None:
+    """Unadjusted hourly pay gap against women's employment across the EU27 in the last year of the pay gap: where fewer women work, the measured gap tends to be smaller."""
+    pg = d["W"]("gender_pay_gap"); y0 = int(pg[ITALY].dropna().index.max())
+    x, y = d["W"]("employment_rate_20_64_female").loc[y0], pg.loc[y0]; dd = pd.concat([x, y], axis=1, keys=["x", "y"]).dropna()
+    rng = np.random.default_rng(6); r = dd.x.corr(dd.y); perm = np.mean([abs(np.corrcoef(dd.x, rng.permutation(dd.y.values))[0, 1]) >= abs(r) for _ in range(10000)])
+    print(f"06 fig paygap {y0}: n {len(dd)}, pearson {r:.2f} (permutation p {perm:.3f}), spearman {dd.x.corr(dd.y, method='spearman'):.2f}, without Italy {dd.drop(ITALY).x.corr(dd.drop(ITALY).y):.2f}; Italy employment {x[ITALY]:.1f}, pay gap {y[ITALY]:.1f}, median gap of the others {y.drop(ITALY).median():.1f}, rank from the bottom {int(y.rank()[ITALY])}")
+    fig, ax = plt.subplots(figsize=(5.4, 4.0)); o = dd.drop(ITALY)
+    ax.scatter(o.x, o.y, s=46, color=PEER_C, edgecolor=SURFACE, zorder=3); ax.scatter([dd.loc[ITALY, "x"]], [dd.loc[ITALY, "y"]], s=110, color=ITALY_C, edgecolor=SURFACE, zorder=4)
+    ax.annotate("Italia", (dd.loc[ITALY, "x"], dd.loc[ITALY, "y"]), xytext=(8, 6), textcoords="offset points", fontsize=11.5, fontweight="bold", color=ITALY_C)
+    ax.set(xlabel=f"Occupazione delle donne 20-64, {y0} (%)", ylabel="Divario retributivo orario (%)"); ax.set_title("Meno donne occupate, divario misurato più basso", fontsize=12.5); fig.tight_layout(); save(fig, "06_retribuzioni")
+
+
+def cover06(d: dict) -> None:
+    """Share/preview image 1200x630: women's employment rate 20-64 in the latest quarter, Italy against the median of the other 26."""
+    it, md, _, _ = _vs06(d["f"].loc[Q06]); print(f"06 cover: women's employment {it:.1f}% vs {md:.2f}% ({Q06})")
+    _cover("06", "Un divario femminile", "Donne occupate 20-64, 2° trim. 2026", [("Italia", it, ITALY_C), ("Mediana degli altri 26", md, EU_C)], lambda v: f"{_r1(v)}%", md)
+
+
+Y07 = 2024  # last year of COFOG spending by function for all 27 (2025 has only the EU aggregate on 5 December 2026)
+BASE07, POST07, LAST07 = slice(2008, 2010), slice(2015, 2019), slice(2021, 2025)  # event study: pre-reform base, notebook 19 window, latest five years
+NAMES07 = {"FIN": "Finlandia", "AUT": "Austria", "FRA": "Francia", "LUX": "Lussemburgo", "GRC": "Grecia", "POL": "Polonia", "DEU": "Germania", "ESP": "Spagna", "IRL": "Irlanda", "PRT": "Portogallo", "SVN": "Slovenia", "BGR": "Bulgaria", "SVK": "Slovacchia",
+           "ROU": "Romania", "HRV": "Croazia", "CYP": "Cipro", "CZE": "Cechia", "LVA": "Lettonia", "EST": "Estonia", "HUN": "Ungheria", "LTU": "Lituania", "MLT": "Malta", "BEL": "Belgio", "SWE": "Svezia", "DNK": "Danimarca", "NLD": "Paesi Bassi"}
+
+
+def data07() -> dict:
+    """Post 07: COFOG old age (GF1002) and survivors (GF1003) in % of GDP, share of people aged 65+, LFS employment 55-64, Ageing Report 2024 projections."""
+    panel = load_panel(); sp = pd.read_parquet(PROCESSED / "spending.parquet"); sp = sp[(sp.kind == "cofog") & (sp.unit == "PC_GDP") & sp.iso3.isin(EU27_ISO3)]
+    C = lambda item: sp[sp.item == item].pivot(index="year", columns="iso3", values="value")
+    ar = pd.read_parquet(PROCESSED / "ageing_report.parquet"); ar = ar[(ar.variable == "Public pensions, gross") & (ar.section == "Baseline as % of GDP")].pivot_table(index="year", columns="iso3", values="value")
+    return {"W": lambda n: wide(panel, n, EU27_ISO3), "old": C("GF1002"), "surv": C("GF1003"), "share65": wide(panel, "wb_pop_65plus_pct", EU27_ISO3), "ar": ar[[c for c in EU27_ISO3 if c in ar.columns]], "panel": panel}
+
+
+def fig07_spending(d: dict) -> None:
+    """Old-age and survivors' spending in % of GDP, Y07, all 27 members sorted by the total (stacked horizontal bars)."""
+    o, s = d["old"].loc[Y07], d["surv"].loc[Y07]; tot = (o + s).sort_values(); assert tot.notna().sum() == 27
+    ito, its = _vs06(o), _vs06(s); itt = _vs06(o + s)
+    print(f"07 spending {Y07}: old age Italy {ito[0]} median {ito[1]:.2f} rank {ito[2]}/{ito[3]}; survivors Italy {its[0]} median {its[1]:.2f} rank {its[2]}; total Italy {itt[0]:.1f} median {itt[1]:.2f} rank {itt[2]}; top old age {o.sort_values(ascending=False).head(3).to_dict()}")
+    fig, ax = plt.subplots(figsize=(5.4, 7.6)); y = np.arange(len(tot))
+    col = [ITALY_C if c == ITALY else PEER_C for c in tot.index]; col2 = ["#f4a582" if c == ITALY else "#c9ced6" for c in tot.index]
+    ax.barh(y, o[tot.index], color=col, height=0.72); ax.barh(y, s[tot.index], left=o[tot.index], color=col2, height=0.72)
+    names = {**NAMES, **NAMES07, "ITA": "Italia"}
+    ax.set_yticks(y, [names.get(c, c) for c in tot.index], fontsize=9.5)
+    for t in ax.get_yticklabels():
+        if t.get_text() == "Italia": t.set_fontweight("bold"); t.set_color(ITALY_C)
+    i = list(tot.index).index(ITALY); ax.annotate(f"{_r1(o[ITALY])} + {_r1(s[ITALY])} = {_r1(tot[ITALY])}", (tot[ITALY], i), xytext=(6, 0), textcoords="offset points", va="center", fontsize=11, fontweight="bold", color=ITALY_C)
+    ax.axvline(tot.drop(ITALY).median(), color=EU_C, lw=1.6, ls="--"); ax.annotate(f"Mediana degli\naltri 26: {_r1(tot.drop(ITALY).median())}", (tot.drop(ITALY).median(), 6), xytext=(5, 0), textcoords="offset points", fontsize=10.5, color=EU_C, fontweight="bold")
+    ax.set(xlim=(0, 21), ylim=(-0.7, len(tot) - 0.3)); ax.set_xlabel(f"% del PIL, {Y07}"); ax.grid(axis="y", visible=False)
+    from matplotlib.patches import Patch
+    ax.legend(handles=[Patch(color=PEER_C, label="Vecchiaia"), Patch(color="#c9ced6", label="Reversibilità")], loc="lower right", frameon=False, fontsize=10.5)
+    ax.set_title("Spesa pubblica per vecchiaia e reversibilità", fontsize=12.5); fig.tight_layout(); save(fig, "07_spesa")
+
+
+def fig07_per_head(d: dict) -> None:
+    """Share of people aged 65+ (x) against old-age spending per person aged 65+ as % of GDP per head (y), Y07; the product of the two is the spending in % of GDP."""
+    sh = d["share65"].loc[Y07]; per = d["old"].loc[Y07] / sh * 100; it_sh, md_sh, rk_sh, n_sh = _vs06(sh); it_p, md_p, rk_p, n_p = _vs06(per)
+    as_median = md_p * it_sh / 100; gap = d["old"].loc[Y07, ITALY] - d["old"].loc[Y07].drop(ITALY).median()
+    print(f"07 per head {Y07}: share 65+ Italy {it_sh:.1f} median {md_sh:.1f} rank {rk_sh}/{n_sh}; spending per person 65+ Italy {it_p:.1f}% of GDP per head, median {md_p:.1f}, rank {rk_p}/{n_p} (top {per.sort_values(ascending=False).round(1).head(5).to_dict()})")
+    print(f"07 counterfactual: Italy at the median spending per person 65+ would spend {as_median:.2f}% of GDP (actual {d['old'].loc[Y07, ITALY]}); gap to median {gap:.2f} pp, of which from spending per person {d['old'].loc[Y07, ITALY] - as_median:.2f} ({(d['old'].loc[Y07, ITALY] - as_median) / gap:.0%})")
+    x = np.polyfit(d["W"]("old_age_dependency").loc[Y07].drop(ITALY), d["old"].loc[Y07].drop(ITALY), 1); dep_it = d["W"]("old_age_dependency").loc[Y07, ITALY]
+    print(f"07 check, line of the other 26 on the old-age dependency ratio: Italy {d['old'].loc[Y07, ITALY]} vs predicted {np.polyval(x, dep_it):.2f} (+{d['old'].loc[Y07, ITALY] - np.polyval(x, dep_it):.2f} pp)")
+    fig, ax = plt.subplots(figsize=(5.4, 4.4)); o = [c for c in EU27_ISO3 if c != ITALY]
+    ax.axvline(md_sh, color=EU_C, lw=1.2, ls="--"); ax.axhline(md_p, color=EU_C, lw=1.2, ls="--")
+    ax.scatter(sh[o], per[o], s=46, color=PEER_C, edgecolor=SURFACE, zorder=3); ax.scatter([it_sh], [it_p], s=120, color=ITALY_C, edgecolor=SURFACE, zorder=4)
+    ax.annotate("Italia", (it_sh, it_p), xytext=(8, 4), textcoords="offset points", fontsize=12, fontweight="bold", color=ITALY_C)
+    for c, (dx, dy) in {"FIN": (6, 2), "AUT": (6, 2), "LUX": (6, 2), "FRA": (6, -12), "IRL": (6, -2)}.items():
+        ax.annotate(NAMES07[c], (sh[c], per[c]), xytext=(dx, dy), textcoords="offset points", fontsize=10, color=INK2)
+    ax.annotate("mediane degli altri 26", (sh.min(), md_p), xytext=(0, 4), textcoords="offset points", fontsize=10, color=EU_C)
+    ax.set(xlabel=f"Persone con 65 anni e più, % della popolazione, {Y07}", ylabel="Spesa per anziano,\n% del PIL per abitante"); ax.set_title("Più anziani, e più spesa per ogni anziano", fontsize=12.5)
+    fig.tight_layout(); save(fig, "07_per_anziano")
+
+
+def _event07(w: pd.DataFrame, treated: str, controls: list[str]) -> pd.Series:
+    """Change from the 2008-2010 average, treated country minus the median of the controls (notebook 19)."""
+    dd = w - w.loc[BASE07].mean(); return (dd[treated] - dd[controls].median(axis=1)).loc[2005:2025]
+
+
+def fig07_employment(d: dict) -> None:
+    """Employment rate 55-64, Italy and the median of the other 26, 2005-2025."""
+    w = d["W"]("employment_rate_55_64").loc[2005:2025]; it = w[ITALY]; md = w.drop(columns=ITALY).median(axis=1)
+    print(f"07 employment 55-64: Italy {it[2005]} -> {it[2011]} (2011) -> {it[2025]}, median {md[2005]:.2f} -> {md[2011]:.2f} -> {md[2025]:.2f}; rank 2005 {int(w.loc[2005].rank(ascending=False)[ITALY])}, 2025 {int(w.loc[2025].rank(ascending=False)[ITALY])}")
+    fig, ax = plt.subplots(figsize=(5.4, 3.8)); ax.plot(md, color=EU_C, lw=2.2); ax.plot(it, color=ITALY_C, lw=2.8); ax.axvline(2011.5, color=INK2, lw=0.9, ls=":")
+    ax.annotate("riforma\n2011", (2011.6, 33), fontsize=10, color=INK2)
+    ax.annotate(f"Italia {_r1(it[2025])}", (2025, it[2025]), xytext=(0, -26), textcoords="offset points", ha="right", fontsize=11.5, fontweight="bold", color=ITALY_C)
+    ax.annotate(f"Mediana degli altri 26\n{_r1(md[2025])}", (2025, md[2025]), xytext=(-4, 8), textcoords="offset points", ha="right", fontsize=11.5, fontweight="bold", color=EU_C)
+    ax.set_xticks([2005, 2010, 2015, 2020, 2025]); ax.set(ylim=(25, 78), ylabel="% delle persone di 55-64 anni"); ax.set_title("Occupati tra i 55 e i 64 anni", fontsize=12.5); fig.tight_layout(); save(fig, "07_occupazione")
+
+
+def fig07_reform(d: dict) -> None:
+    """Event study of notebook 19 to 2025: employment 55-64 change from 2008-2010, each country minus the median of the others; Italy against the 26 placebos."""
+    w = d["W"]("employment_rate_55_64"); others = [c for c in EU27_ISO3 if c != ITALY]
+    it = _event07(w, ITALY, others); pl = pd.DataFrame({u: _event07(w, u, [c for c in others if c != u]) for u in others})
+    for win in (POST07, LAST07):
+        v = it.loc[win].mean(); post = pl.loc[win].mean(); print(f"07 reform {win.start}-{win.stop}: Italy {v:.2f} pp, placebo median {post.median():.2f}, rank {int((post > v).sum()) + 1}/{len(post) + 1}")
+    print("07 reform path:", it.round(1).to_dict())
+    fig, ax = plt.subplots(figsize=(5.4, 4.0))
+    for u in others: ax.plot(pl[u], color=PEER_C, lw=0.7, alpha=0.6)
+    ax.plot(it, color=ITALY_C, lw=2.8); ax.axhline(0, color=INK2, lw=0.8); ax.axvline(2011.5, color=INK2, lw=0.9, ls=":")
+    ax.axvspan(2019, 2021, color="#e8e8e8", zorder=0); ax.annotate("Quota\n100", (2019.15, -18.5), fontsize=10, color=INK2)
+    ax.annotate("Italia", (2016, it[2016]), xytext=(0, 9), textcoords="offset points", ha="center", fontsize=11.5, fontweight="bold", color=ITALY_C)
+    ax.annotate("altri 26 paesi", (2005.2, 16), fontsize=10, color=INK2)
+    ax.set_xticks([2005, 2010, 2015, 2020, 2025]); ax.set(ylim=(-20, 20), xlim=(2005, 2025), ylabel="Punti rispetto al 2008-2010,\nmeno la mediana degli altri"); ax.set_title("Occupati 55-64: la variazione dell'Italia\nconfrontata con quella degli altri", fontsize=12.5)
+    fig.tight_layout(); save(fig, "07_riforma")
+
+
+def fig07_projections(d: dict) -> None:
+    """Ageing Report 2024 baseline: gross public pensions in % of GDP, Italy and the median of the other members with data, 2022-2070."""
+    ar = d["ar"].loc[2022:2070]; it = ar[ITALY]; md = ar.drop(columns=ITALY).median(axis=1)
+    print(f"07 projections (n={ar.shape[1]}): Italy 2022 {it[2022]:.1f}, peak {it.max():.2f} in {it.idxmax()}, 2040 {it[2040]:.1f}, 2070 {it[2070]:.1f}; median 2022 {md[2022]:.1f}, 2040 {md[2040]:.1f}, 2070 {md[2070]:.1f}; rank 2070 {int(ar.loc[2070].rank(ascending=False)[ITALY])}")
+    fig, ax = plt.subplots(figsize=(5.4, 3.8)); ax.plot(md, color=EU_C, lw=2.2); ax.plot(it, color=ITALY_C, lw=2.8)
+    ax.annotate(f"Italia {_r1(it[2022])}", (2022, it[2022]), xytext=(0, -20), textcoords="offset points", fontsize=11, fontweight="bold", color=ITALY_C)
+    ax.annotate(f"{_r1(it.max())} nel {it.idxmax()}", (it.idxmax(), it.max()), xytext=(0, 8), textcoords="offset points", ha="center", fontsize=11, fontweight="bold", color=ITALY_C)
+    ax.annotate(_r1(it[2070]), (2070, it[2070]), xytext=(-2, 8), textcoords="offset points", ha="right", fontsize=11, fontweight="bold", color=ITALY_C)
+    ax.annotate(f"Mediana degli altri {ar.shape[1] - 1}", (2070, md[2070]), xytext=(-2, -18), textcoords="offset points", ha="right", fontsize=11, fontweight="bold", color=EU_C)
+    ax.set(ylim=(0, 20), ylabel="% del PIL"); ax.set_title("Spesa pubblica per pensioni prevista\n(lorda, scenario di base)", fontsize=12.5); fig.tight_layout(); save(fig, "07_proiezioni")
+
+
+def cover07(d: dict) -> None:
+    """Share/preview image 1200x630: old-age plus survivors' spending in % of GDP, Italy against the median of the other 26."""
+    t = (d["old"] + d["surv"]).loc[Y07]; it, md, _, _ = _vs06(t); print(f"07 cover: {it:.1f} vs {md:.2f} ({Y07})")
+    _cover("07", "Pensioni: non solo l'età", f"Spesa per pensioni di vecchiaia e reversibilità, % del PIL, {Y07}", [("Italia", it, ITALY_C), ("Mediana degli altri 26", md, EU_C)], lambda v: f"{_r1(v)}%", it)
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("posts", nargs="*", choices=["00", "01", "02", "03", "04", "05"])
+    parser.add_argument("posts", nargs="*", choices=["00", "01", "02", "03", "04", "05", "06", "07"])
     parser.add_argument("--lang", choices=["it", "en"], default="it")
     parser.add_argument("--out", type=Path, help="Override the figure output directory")
     args = parser.parse_args()
-    if args.lang == "en" and (not args.posts or "03" in args.posts or "04" in args.posts or "05" in args.posts):
-        parser.error("English figures currently support the published posts: specify 00, 01 and/or 02")
+    if args.lang == "en" and (not args.posts or {"04", "05", "06", "07"} & set(args.posts)):
+        parser.error("English figures currently support posts 00-03: specify them explicitly")
     LANG = args.lang
     OUT = args.out or (OUT.parent / "en/figures" if LANG == "en" else OUT)
     warnings.filterwarnings("ignore")
@@ -824,3 +1024,9 @@ if __name__ == "__main__":
     if not only or "05" in only:
         d05 = data05()
         fig05_sectors(d05); fig05_groups(d05); fig05_steps(d05); fig05_waiting(d05); fig05_age(d05); fig05_within(d05); fig05_sector_prices(d05); cover05(d05)
+    if not only or "06" in only:
+        d06 = data06()
+        fig06_employment(d06); fig06_gap(d06); fig06_indicators(d06); fig06_paygap(d06); cover06(d06)
+    if not only or "07" in only:
+        d07 = data07()
+        fig07_spending(d07); fig07_per_head(d07); fig07_employment(d07); fig07_reform(d07); fig07_projections(d07); cover07(d07)

@@ -30,11 +30,14 @@ def scenario_inputs(panel: pd.DataFrame, ageing: pd.DataFrame, iso3: str = "ITA"
     """
     from cifresignificative.studies.italy_productivity.analysis.data import (  # local import: data imports nothing from here
         ageing_series,
+        nominal_growth,
         wide,
     )
 
     bal, intr, debt = (wide(panel, k)[iso3] for k in ("gov_balance_pct_gdp", "gov_interest_pct_gdp", "gov_debt_pct_gdp"))
-    d0, pb0, r0 = float(debt.loc[2024]), float((bal + intr).loc[2024]), float(intr.loc[2024] / debt.loc[2023])
+    g24 = float(nominal_growth(panel)[iso3].loc[2024]) / 100
+    # implicit rate I_2024 / D_2023: both ratios are to their own year's GDP, so rescale by 2024 nominal growth
+    d0, pb0, r0 = float(debt.loc[2024]), float((bal + intr).loc[2024]), float(intr.loc[2024] * (1 + g24) / debt.loc[2023])
     real = ageing_series(ageing, "Macroeconomic assumptions", "Potential GDP (growth rate)")[iso3] / 100
     infl = ageing_series(ageing, "Macroeconomic assumptions", "HICP (growth rate)")[iso3] / 100
     r_ar = ageing_series(ageing, "Macroeconomic assumptions", "Nominal interest rate")[iso3] / 100

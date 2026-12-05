@@ -5,10 +5,14 @@ from collections.abc import Callable
 
 from cifresignificative.core.catalog import (
     EUROSTAT,
+    EUROSTAT_AI,
+    EUROSTAT_BD,
     EUROSTAT_EARNINGS,
+    EUROSTAT_ELECTRICITY,
     EUROSTAT_HIGHERED,
     EUROSTAT_HIGHFREQ,
     EUROSTAT_INCOME,
+    EUROSTAT_MARKUP,
     EUROSTAT_MIGRATION,
     EUROSTAT_PROJECTIONS,
     EUROSTAT_REGIONAL,
@@ -27,6 +31,8 @@ from cifresignificative.core.sources import (
     cpt,
     eba_sovereign,
     ecb_shss,
+    eea_electricity,
+    ember,
     eqi,
     eu_payments,
     euklems,
@@ -63,6 +69,11 @@ def _jobs() -> list[tuple[str, Callable[[bool], object]]]:
     jobs += [(i.name, lambda force, i=i: eurostat.fetch(i, force, raw_dir=eurostat.INCOME_DIR)) for i in EUROSTAT_INCOME]
     jobs += [(i.name, lambda force, i=i: eurostat.fetch(i, force, raw_dir=eurostat.SELFEMP_DIR)) for i in EUROSTAT_SELFEMP]
     jobs += [(i.name, lambda force, i=i: eurostat.fetch(i, force, raw_dir=eurostat.SIZE_DIR)) for i in EUROSTAT_SIZE]
+    jobs += [(i.name, lambda force, i=i: eurostat.fetch(i, force, raw_dir=eurostat.AI_DIR)) for i in EUROSTAT_AI]
+    jobs += [(i.name, lambda force, i=i: eurostat.fetch(i, force, raw_dir=eurostat.MARKUP_DIR)) for i in EUROSTAT_MARKUP]
+    jobs += [(i.name, lambda force, i=i: eurostat.fetch(i, force, raw_dir=eurostat.BD_DIR)) for i in EUROSTAT_BD]
+    jobs += [(i.name, lambda force, i=i: eurostat.fetch(i, force, raw_dir=eurostat.ELECTRICITY_DIR)) for i in EUROSTAT_ELECTRICITY]
+    jobs += [("eea_ghg_intensity_electricity", eea_electricity.fetch), ("ember_yearly", ember.fetch)]
     jobs += [(n, lambda force, n=n: worldbank.fetch(n, force)) for n in worldbank.WDI]
     jobs += [(n, lambda force, n=n: imf.fetch(n, force)) for n in imf.WEO]
     jobs += [("ameco", ameco.fetch), ("vat_gap", vatgap.fetch), ("ageing_report", ageing.fetch), ("istat_irregular_work", istat.fetch), ("istat_internal_migration", istat_migration.fetch), ("istat_fpa", istat_fpa.fetch), ("eqi", eqi.fetch), ("cpt", cpt.fetch), ("euklems", euklems.fetch), ("bready_italy", bready.fetch), ("cohesion_esif", cohesion.fetch), ("procurement", procurement.fetch), ("ecb_shss", ecb_shss.fetch), ("eba_sovereign", eba_sovereign.fetch), ("gisco_nuts", gisco_nuts.fetch), ("istat_contracts", istat_contracts.fetch), ("eu_payments", eu_payments.fetch)]

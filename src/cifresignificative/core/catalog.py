@@ -141,6 +141,12 @@ EUROSTAT_HIGHFREQ: list[Indicator] = [
     Indicator("q_gdp_growth", "output", "namq_10_gdp", {"unit": "CLV_PCH_PRE", "s_adj": "SCA", "na_item": "B1GQ"}, "real GDP, % change on previous quarter", freq="Q"),
     Indicator("q_employment_ths", "labour", "namq_10_a10_e", {"unit": "THS_PER", "s_adj": "SCA", "nace_r2": "TOTAL", "na_item": "EMP_DC"}, "employed persons (domestic concept), thousands", freq="Q"),
     Indicator("q_hours_ths", "labour", "namq_10_a10_e", {"unit": "THS_HW", "s_adj": "SCA", "nace_r2": "TOTAL", "na_item": "EMP_DC"}, "hours worked, thousands", freq="Q"),
+    Indicator("q_employment_rate_20_64", "labour", "lfsi_emp_q", {"indic_em": "EMP_LFS", "s_adj": "SA", "sex": "T", "age": "Y20-64", "unit": "PC_POP"}, "LFS employment rate 20-64, % of population, seasonally adjusted (annual counterpart: employment_rate_20_64)", freq="Q"),
+    Indicator("q_employment_rate_20_64_male", "gender", "lfsi_emp_q", {"indic_em": "EMP_LFS", "s_adj": "SA", "sex": "M", "age": "Y20-64", "unit": "PC_POP"}, "men, seasonally adjusted", freq="Q"),
+    Indicator("q_employment_rate_20_64_female", "gender", "lfsi_emp_q", {"indic_em": "EMP_LFS", "s_adj": "SA", "sex": "F", "age": "Y20-64", "unit": "PC_POP"}, "women, seasonally adjusted", freq="Q"),
+    Indicator("q_part_time_female_20_64", "gender", "lfsq_eppga", {"unit": "PC", "sex": "F", "age": "Y20-64"}, "% of employed women 20-64 in part time; not seasonally adjusted (average four quarters)", freq="Q"),
+    Indicator("q_managers_female_ths", "gender", "lfsq_egais", {"unit": "THS_PER", "wstatus": "EMP", "age": "Y15-64", "isco08": "OC1", "sex": "F"}, "women managers (ISCO 1), 15-64, thousands; not seasonally adjusted", freq="Q"),
+    Indicator("q_managers_total_ths", "gender", "lfsq_egais", {"unit": "THS_PER", "wstatus": "EMP", "age": "Y15-64", "isco08": "OC1", "sex": "T"}, "all managers (ISCO 1), 15-64, thousands; not seasonally adjusted", freq="Q"),
     Indicator("q_labour_cost_yoy", "wages", "lc_lci_r2_q", {"s_adj": "CA", "unit": "PCH_SM", "nace_r2": "B-S", "lcstruct": "D1_D4_MD5"}, "hourly labour cost index, % change on same quarter a year earlier", freq="Q"),
 ]
 
@@ -210,6 +216,35 @@ EUROSTAT_SIZE: list[Indicator] = [
     Indicator("size_new_persons", "structure", "sbs_sc_ovw", {"indic_sbs": "EMP_NR", "nace_r2": SIZE_NACE_NEW, "size_emp": SIZE_NEW}, "persons employed, number, 2021 onwards", keep=("nace_r2", "size_emp")),
     Indicator("size_new_va_meur", "structure", "sbs_sc_ovw", {"indic_sbs": "AV_MEUR", "nace_r2": SIZE_NACE_NEW, "size_emp": SIZE_NEW}, "value added, EUR million, 2021 onwards (new regulation, not comparable with the old set)", keep=("nace_r2", "size_emp")),
     Indicator("size_price_level", "prices", "prc_ppp_ind", {"na_item": "PLI_EU27_2020", "ppp_cat": "GDP"}, "GDP price level index, EU27 = 100: puts value added per person on a common scale (a GDP-wide level, an approximation for sector value added)"),
+]
+
+# Accounting markups from national accounts (output over output minus gross operating surplus and mixed income) -> data/processed/markup.parquet. Gross operating surplus and mixed income is derived as B1G - D1 - D29X39
+# (B2A3G is not in nama_10_a64). The self-employed correction imputes to each self-employed person the average compensation of an employee of the same industry (employment from nama_10_a64_e, domestic concept).
+# Sections follow the AGCM-Banca d'Italia report of October 2026 (C-J, M, N: private non-financial non-agricultural), plus the A*64 industries the report discusses.
+MARKUP_NACE = ["C", "D", "E", "F", "G", "H", "I", "J", "M", "N", "G45", "G46", "G47", "H51", "J61", "M69_M70", "M71", "M74_M75", "N77", "C21", "E36"]
+EUROSTAT_MARKUP: list[Indicator] = [
+    Indicator("markup_na_cp_meur", "structure", "nama_10_a64", {"unit": "CP_MEUR", "na_item": ["P1", "B1G", "D1", "D29X39"], "nace_r2": MARKUP_NACE},
+              "output, value added, compensation of employees, other taxes less subsidies on production, EUR million current prices", keep=("na_item", "nace_r2")),
+    Indicator("markup_na_emp_ths", "structure", "nama_10_a64_e", {"unit": "THS_PER", "na_item": ["EMP_DC", "SAL_DC"], "nace_r2": MARKUP_NACE},
+              "total employment and employees, thousand persons, domestic concept", keep=("na_item", "nace_r2")),
+]
+
+# Business demography (enterprise births and deaths, Eurostat) -> data/processed/business_demography.parquet. Two vintages that are never spliced: `bd_9bd_sz_cl_r2` (2004-2020) and `bd_size` (2021 onwards, new regulation).
+# Deaths of the last year are provisional (confirmed two years later); a death is an enterprise that stopped and was not reactivated within two years.
+BD_SECTIONS = ["C", "D", "E", "F", "G", "H", "I", "J", "M", "N"]
+EUROSTAT_BD: list[Indicator] = [
+    Indicator("bd_old", "structure", "bd_9bd_sz_cl_r2", {"sizeclas": "TOTAL", "indic_sb": ["V11910", "V11920", "V11930"], "nace_r2": ["B-S_X_K642"] + BD_SECTIONS},
+              "active enterprises, births, deaths, number, 2004-2020", keep=("indic_sb", "nace_r2")),
+    Indicator("bd_new", "structure", "bd_size", {"sizeclas": "TOTAL", "age": "TOTAL", "indic_sbs": ["ENT_NR", "ENT_BRTH_NR", "ENT_DTH_NR"], "nace_r2": ["B-S_X_O_S94"] + BD_SECTIONS},
+              "active enterprises, births, deaths, number, 2021 onwards (new regulation, not comparable with the old set)", keep=("indic_sbs", "nace_r2")),
+]
+
+# Electricity trade and supply (inputs of the consumption-based carbon intensity, `core.electricity_carbon`) -> data/raw/eurostat_electricity, read by the build of electricity_carbon.parquet.
+# Imports/exports by partner are annual only and end one year before the supply table; Germany reports part of its trade as partner NSP (not specified).
+EUROSTAT_ELECTRICITY: list[Indicator] = [
+    Indicator("elec_imports_partner", "energy", "nrg_ti_eh", {"siec": "E7000", "unit": "GWH"}, "electricity imports by partner country, GWh", keep=("partner",)),
+    Indicator("elec_exports_partner", "energy", "nrg_te_eh", {"siec": "E7000", "unit": "GWH"}, "electricity exports by partner country, GWh", keep=("partner",)),
+    Indicator("elec_supply", "energy", "nrg_cb_e", {"siec": "E7000", "unit": "GWH", "nrg_bal": ["GEP", "IMP", "EXP"]}, "gross electricity production, imports, exports, GWh", keep=("nrg_bal",)),
 ]
 
 # Government spending detail (kept extra dimensions): by function (COFOG) and by economic nature. -> spending.parquet
@@ -289,4 +324,24 @@ EUROSTAT_MIGRATION: list[Indicator] = [
     Indicator("mig_imm_citizen", "migration", "migr_imm1ctz", {"citizen": ["TOTAL", "NAT"], "agedef": "COMPLET", "age": _MIG_AGES, "unit": "NR", "sex": "T"}, "immigrants by citizenship (NAT = nationals, i.e. returns)", keep=("citizen", "age")),
     Indicator("mig_emi_citizen", "migration", "migr_emi1ctz", {"citizen": ["TOTAL", "NAT"], "agedef": "COMPLET", "age": _MIG_AGES, "unit": "NR", "sex": "T"}, "emigrants by citizenship (NAT = nationals leaving)", keep=("citizen", "age")),
     Indicator("mig_pop_citizen", "migration", "migr_pop1ctz", {"citizen": ["TOTAL", "NAT"], "age": "TOTAL", "unit": "NR", "sex": "T"}, "population on 1 January by citizenship", keep=("citizen",)),
+]
+
+# Artificial intelligence (ICT usage surveys) -> data/raw/eurostat_ai, read by studies (not in the annual panel). Enterprises: 10+ persons employed,
+# all activities except agriculture and finance (C10-S951_X_K); waves 2021, 2023, 2024, 2025 (the 2021 list of AI technologies was shorter).
+# Individuals: generative AI questions from 2025 only. Units differ by denominator: all enterprises, AI users, enterprises that considered AI.
+AI_SIZES = ["GE10", "10-49", "50-249", "GE250"]
+GENAI_GROUPS = ["IND_TOTAL", "Y16_24", "Y25_54", "Y55_74", "Y25_64LO", "Y25_64ME", "Y25_64HI", "SAL_SELF_FAM", "STUD"]
+EUROSTAT_AI: list[Indicator] = [
+    Indicator("ai_ent_pc", "digital", "isoc_eb_ai", {"unit": "PC_ENT", "nace_r2": "C10-S951_X_K", "size_emp": AI_SIZES},
+              "% of enterprises: AI use by technology and purpose, barriers among all enterprises", keep=("indic_is", "size_emp")),
+    Indicator("ai_ent_users_pc", "digital", "isoc_eb_ai", {"unit": "PC_ENT_AI_TANY", "nace_r2": "C10-S951_X_K", "size_emp": AI_SIZES},
+              "% of enterprises using AI: purposes, sourcing, data on individuals, bias checks", keep=("indic_is", "size_emp")),
+    Indicator("ai_ent_considered_pc", "digital", "isoc_eb_ai", {"unit": "PC_ENT_AI_EC", "nace_r2": "C10-S951_X_K", "size_emp": AI_SIZES},
+              "% of enterprises that considered AI but do not use it: reasons (costs, expertise, data, privacy, legal clarity, ethics)", keep=("indic_is", "size_emp")),
+    Indicator("ai_ent_nace_pc", "digital", "isoc_eb_ain2", {"unit": "PC_ENT", "size_emp": "GE10", "indic_is": "E_AI_TANY"},
+              "% of enterprises using at least one AI technology, by NACE activity (2024+)", keep=("nace_r2",)),
+    Indicator("genai_ind_pc", "digital", "isoc_ai_iaiu", {"unit": "PC_IND", "ind_type": GENAI_GROUPS},
+              "% of individuals (16-74) using generative AI tools in the last 3 months, any and by purpose (2025+)", keep=("indic_is", "ind_type")),
+    Indicator("genai_nonuse_reason_pc", "digital", "isoc_ai_iaiuxr", {"unit": "PC_IND_IUAIX", "ind_type": GENAI_GROUPS},
+              "% of individuals who did not use generative AI: reasons (no need, unaware, skills, privacy/security concerns) (2025+)", keep=("indic_is", "ind_type")),
 ]

@@ -536,20 +536,15 @@ def view_investments(panel: pd.DataFrame) -> None:
         )
     )
     p21 = projects_2127_df()
-    b21 = INV.summarize_investments_by_comune(p21, demo, single_comune_only=False)
+    # Nominal euro: the open cycle has no start dates, so it cannot be deflated (see `investments.opencoesione_2127_by_comune`)
+    b21 = INV.opencoesione_2127_by_comune(p21, demo)
+    lab_a = tr("Allocated funding (nominal EUR/pc)", "Finanziamento assegnato (EUR correnti/ab.)")
+    lab_d = tr("Disbursed funding (nominal EUR/pc)", "Pagamenti erogati (EUR correnti/ab.)")
     fig_21 = C.bars_fig(
-        b21.set_index("comune")[["allocated_real_pc", "disbursed_real_pc"]].rename(
-            columns={
-                "allocated_real_pc": tr("Allocated funding (2020 EUR/pc)", "Finanziamento assegnato (EUR 2020/ab.)"),
-                "disbursed_real_pc": tr("Disbursed funding (2020 EUR/pc)", "Pagamenti erogati (EUR 2020/ab.)"),
-            }
-        ),
-        {
-            tr("Allocated funding (2020 EUR/pc)", "Finanziamento assegnato (EUR 2020/ab.)"): C.ITALY_C,
-            tr("Disbursed funding (2020 EUR/pc)", "Pagamenti erogati (EUR 2020/ab.)"): C.EU_C,
-        },
-        tr("OpenCoesione 2021–2027 Cycle Allocations per Capita (EUR/pc)", "Assegnazioni Ciclo 2021–2027 Pro Capite (EUR/ab.)"),
-        xlabel="2020 EUR / resident",
+        b21.set_index("comune")[["allocated_pc", "disbursed_pc"]].rename(columns={"allocated_pc": lab_a, "disbursed_pc": lab_d}),
+        {lab_a: C.ITALY_C, lab_d: C.EU_C},
+        tr("OpenCoesione 2021–2027 Cycle (Open) per Capita, Nominal EUR", "Ciclo 2021–2027 (Aperto) Pro Capite, EUR Correnti"),
+        xlabel=tr("Nominal EUR / resident (2024 population)", "EUR correnti / abitante (popolazione 2024)"),
     )
     chart_with_table(fig_21, b21, "cesena_opencoesione_2021_2027_summary")
 
@@ -1039,18 +1034,23 @@ def view_evaluation(panel: pd.DataFrame) -> None:
     fl_tiers = flood_tiers_df()
     fl_df = flood_shock_df()
 
+    groups = {r["flood_tier"]: r["municipalities"] for _, r in fl_tiers.iterrows()}
     st.markdown(
         tr(
-            "Empirical multi-tier shock analysis comparing **Severely Impacted Romagna Poles** (Cesena, Forlì, Faenza, Ravenna), **Partially Impacted Poles** (Imola, Bologna, Rimini), and **Unaffected Western Controls** (Reggio Emilia, Parma, Modena, Piacenza, Carpi, Ferrara).",
-            "Analisi empirica su tre livelli che confronta i **Poli Romagnoli Gravemente Colpiti** (Cesena, Forlì, Faenza, Ravenna), i **Poli Parzialmente Colpiti** (Imola, Bologna, Rimini) e i **Controlli dell'Emilia Occidentale non Colpiti** (Reggio Emilia, Parma, Modena, Piacenza, Carpi, Ferrara).",
-        )
+            "Cities are grouped by how Allegato 1 of D.L. 61/2023 lists them: **whole territory** ({w}), **part of the territory** ({p}) and **not listed** ({n}). "
+            "A listing is a legal perimeter, not a measure of damage, so differences between the groups are descriptive. Group medians leave Cesena out; Cesena is shown on its own row. "
+            "Capital payments are for all purposes (PNRR works ran in the same years) and do not identify reconstruction money; employment is shown without food manufacturing because of Cesena's 2022 register break.",
+            "I comuni sono raggruppati secondo come li elenca l'Allegato 1 del D.L. 61/2023: **intero territorio** ({w}), **parte del territorio** ({p}) e **non elencati** ({n}). "
+            "L'elenco è un perimetro giuridico, non una misura del danno, quindi le differenze tra i gruppi sono descrittive. Le mediane dei gruppi escludono Cesena, mostrata in una riga a parte. "
+            "I pagamenti in conto capitale sono per tutte le finalità (negli stessi anni ci sono le opere PNRR) e non identificano i fondi della ricostruzione; l'occupazione è mostrata senza l'industria alimentare per la discontinuità del registro di Cesena nel 2022.",
+        ).format(w=groups.get("whole_territory", ""), p=groups.get("part_territory", ""), n=groups.get("not_listed", ""))
     )
     st.dataframe(
         fl_tiers[[
-            "tier_label", "n_municipalities",
+            "tier_label", "n_municipalities", "municipalities",
             "income_growth_22_23_pct_median", "taxpayer_growth_22_23_pct_median",
-            "capitale_cassa_pc_2022_median", "capitale_cassa_pc_2024_median", "capitale_cassa_growth_22_24_pct_median",
-            "emp_growth_22_24_pct_median", "units_growth_23_24_pct_median", "real_va_growth_22_23_pct_median",
+            "capitale_cassa_pc_2022_median", "capitale_cassa_pc_2024_median", "capitale_cassa_growth_22_24_pct_median", "capitale_cassa_growth_base_24_pct_median",
+            "emp_growth_x10_22_24_pct_median", "units_growth_23_24_pct_median", "real_va_growth_22_23_pct_median",
             "net_migr_rate_2023_median", "pop_growth_22_25_pct_median",
         ]].round(2),
         use_container_width=True,
@@ -1059,18 +1059,12 @@ def view_evaluation(panel: pd.DataFrame) -> None:
     sub_sev = fl_df[fl_df["flood_tier"] == "whole_territory"].sort_values("capitale_cassa_pc_2024", ascending=False)
     fig_fld = C.bars_fig(
         sub_sev.set_index("comune_name")[["capitale_cassa_pc_2022", "capitale_cassa_pc_2024"]].rename(
-            columns={
-                "capitale_cassa_pc_2022": tr("2022 (Pre-flood baseline)", "2022 (Livello pre-alluvione)"),
-                "capitale_cassa_pc_2024": tr("2024", "2024"),
-            }
+            columns={"capitale_cassa_pc_2022": "2022", "capitale_cassa_pc_2024": "2024"}
         ),
-        {
-            tr("2022 (Pre-flood baseline)", "2022 (Livello pre-alluvione)"): C.PEER_C,
-            tr("2024", "2024"): C.ITALY_C,
-        },
+        {"2022": C.PEER_C, "2024": C.ITALY_C},
         tr(
-            "Capital Cash Payments, All Purposes (MEF RGS BDAP SIOPE 2022 vs 2024, EUR/pc)",
-            "Pagamenti in Conto Capitale, Tutte le Finalità (MEF RGS SIOPE 2022 vs 2024, EUR/ab.)",
+            "Capital Cash Payments, All Purposes, Whole-Territory Group (MEF RGS BDAP SIOPE 2022 and 2024, EUR/pc)",
+            "Pagamenti in Conto Capitale, Tutte le Finalità, Gruppo Intero Territorio (MEF RGS SIOPE 2022 e 2024, EUR/ab.)",
         ),
         xlabel="EUR / resident",
     )

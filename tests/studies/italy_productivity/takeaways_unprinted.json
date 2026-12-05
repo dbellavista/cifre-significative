@@ -126,5 +126,9 @@
  "42": {
   "25.1": "from an earlier run, not recomputed in this review",
   "22.5": "from an earlier run, not recomputed in this review"
+ },
+ "43": {
+  "1.20": "quoted from the AGCM-Banca d'Italia report (Istat firm data), not computed here",
+  "1.23": "quoted from the AGCM-Banca d'Italia report (Istat firm data), not computed here"
  }
 }

@@ -1,0 +1,17 @@
+date,area,measure,value,unit,source,page,evidence
+2025-05-31,Marche,granted,7.63,EUR bn,Rapporto2025_def_merged.pdf,48,"official: Commissioner's report 2025 (""concessi oltre 7,63 miliardi"")"
+2025-05-31,Marche,paid_share_of_granted,57.80,%,Rapporto2025_def_merged.pdf,48,official: Commissioner's report 2025 (liquidato/concesso)
+2026-05-31,Marche,granted,8.76,EUR bn,rapporto_sulla_ricostruzione-maggio2026_rev0109.pdf,100,official: Commissioner's report 2026
+2026-05-31,Marche,paid,5.68,EUR bn,rapporto_sulla_ricostruzione-maggio2026_rev0109.pdf,100,official: Commissioner's report 2026 (CDP payments)
+2026-05-31,Marche,requested,11.79,EUR bn,rapporto_sulla_ricostruzione-maggio2026_rev0109.pdf,98,official: Commissioner's report 2026 (RCR amounts requested)
+2026-05-31,Marche,applications,20429,applications,rapporto_sulla_ricostruzione-maggio2026_rev0109.pdf,98,official: Commissioner's report 2026 (RCR)
+2026-05-31,Marche,applications_added_12m,1114,applications,rapporto_sulla_ricostruzione-maggio2026_rev0109.pdf,98,official: Commissioner's report 2026 (vs 2025)
+2026-05-31,Marche,requested_added_12m,1.32,EUR bn,rapporto_sulla_ricostruzione-maggio2026_rev0109.pdf,98,"official: Commissioner's report 2026 (""oltre 1,32 miliardi"")"
+2026-05-31,crater,granted,12.59,EUR bn,rapporto_sulla_ricostruzione-maggio2026_rev0109.pdf,100,official: Commissioner's report 2026 (four regions)
+2026-05-31,crater,paid,7.99,EUR bn,rapporto_sulla_ricostruzione-maggio2026_rev0109.pdf,100,official: Commissioner's report 2026 (four regions)
+2022-12-31,crater,paid_in_year,0.996,EUR bn,rapporto_sulla_ricostruzione-maggio2026_rev0109.pdf,100,official: Commissioner's report 2026 (CDP payments in the calendar year)
+2023-12-31,crater,paid_in_year,1.36,EUR bn,rapporto_sulla_ricostruzione-maggio2026_rev0109.pdf,100,official: Commissioner's report 2026 (CDP payments in the calendar year)
+2024-12-31,crater,paid_in_year,1.63,EUR bn,rapporto_sulla_ricostruzione-maggio2026_rev0109.pdf,100,official: Commissioner's report 2026 (CDP payments in the calendar year)
+2025-12-31,crater,paid_in_year,1.89,EUR bn,rapporto_sulla_ricostruzione-maggio2026_rev0109.pdf,100,official: Commissioner's report 2026 (CDP payments in the calendar year)
+2025-05-31,crater,paid_jan_may,0.7126,EUR bn,rapporto_sulla_ricostruzione-maggio2026_rev0109.pdf,100,official: Commissioner's report 2026 (first five months)
+2026-05-31,crater,paid_jan_may,0.6388,EUR bn,rapporto_sulla_ricostruzione-maggio2026_rev0109.pdf,100,official: Commissioner's report 2026 (first five months)

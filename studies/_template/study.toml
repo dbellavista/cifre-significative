@@ -5,5 +5,8 @@ status = "draft"                # draft | active | archived
 notebooks = "notebooks"         # folders are relative to this file
 cells = "notebook_cells"        # package with the notebook cells (scripts/make_notebooks.py)
 reports = "reports"
+visibility = "public"           # public | private: a private study is excluded from the public export (its three folders go in publish/manifest.toml `exclude`)
+deliverable = "series"          # series: public posts (see `publications`) | report: one comprehensive reports/report.md, no scheduled posts
+editor = ""                     # who decides what the deliverable omits: empty = the author; otherwise the commissioning party (private studies only)
 publications = ""               # empty when the study has no public series
 dashboard = ""                  # dotted path of a module with VIEWS, TITLE, CAPTION, load() and data_error() (see studies/italy_productivity)

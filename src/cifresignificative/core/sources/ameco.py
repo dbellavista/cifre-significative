@@ -76,10 +76,14 @@ LONG_SERIES = {
     "gov_debt_ncu_bn": "UDGG", "unemployment_rate": "ZUTN", "gfcf_nominal_ncu_bn": "UIGT", "gov_gfcf_nominal_ncu_bn": "UIGG",
     "wage_share_adjusted_pct_gdp": "ALCD0", "gdp_deflator_2020_100": "PVGD", "comp_per_employee_nominal_th": "HWCDW",
 }
+# First observed year of series that AMECO back-casts: unified Germany before 1991 is the Commission's estimate (West German data linked to the
+# unified level), not an observation. Those rows carry flag "backcast" in the long table.
+LONG_BACKCAST = {"DEU": 1991}
 
 
 def load_long() -> pd.DataFrame:
-    """Long table (iso3, geo, year, variable, value) for LONG_SERIES plus derived debt and investment ratios."""
+    """Long table (iso3, geo, year, variable, value, flag) for LONG_SERIES plus derived debt and investment ratios; flag is "backcast" for the
+    years before `LONG_BACKCAST` (unified Germany before 1991) and empty otherwise."""
     raw = _read_all()
     parts = raw["CODE"].str.split(".", expand=True)
     raw = raw.assign(prefix=parts[0], suffix=parts[parts.columns[-1]], p2=parts[2], p3=parts[3])
@@ -108,4 +112,7 @@ def load_long() -> pd.DataFrame:
         "employment_per_head": wide["employment_th"] / wide["population_th"] * 100,
     }
     der = pd.concat([s.dropna().rename("value").reset_index().assign(variable=k) for k, s in derived.items()], ignore_index=True)
-    return pd.concat([out, der], ignore_index=True)
+    res = pd.concat([out, der], ignore_index=True)
+    first = res.iso3.map(LONG_BACKCAST)
+    res["flag"] = (res.year < first).map({True: "backcast", False: None})
+    return res

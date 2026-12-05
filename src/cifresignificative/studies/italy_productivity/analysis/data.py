@@ -92,10 +92,14 @@ def cagr(start: float, end: float, years: int) -> float:
 
 
 def implicit_interest_rate(panel: pd.DataFrame) -> pd.DataFrame:
-    """Interest paid (% GDP) / previous-year debt (% GDP) x 100, year x iso3."""
+    """Interest paid in t / debt at the end of t-1, in %, year x iso3.
+
+    Both inputs are ratios to their own year's GDP, so the ratio of ratios must be rescaled by nominal growth:
+    I_t / D_{t-1} = (I_t/Y_t) * (1+g_t) / (D_{t-1}/Y_{t-1}).
+    """
     interest = wide(panel, "gov_interest_pct_gdp")
     debt = wide(panel, "gov_debt_pct_gdp")
-    return interest / debt.shift(1) * 100
+    return interest * (1 + nominal_growth(panel) / 100) / debt.shift(1) * 100
 
 
 def nominal_growth(panel: pd.DataFrame) -> pd.DataFrame:
@@ -105,9 +109,10 @@ def nominal_growth(panel: pd.DataFrame) -> pd.DataFrame:
 def debt_decomposition(panel: pd.DataFrame, iso3: str, start: int, end: int) -> pd.Series:
     """Change in debt/GDP between `start` and `end` (pp), split into contributions (pp of GDP).
 
-    d_t - d_{t-1} = -primary_balance_t + (i_t - g_t)/(1+g_t) * d_{t-1} (+ stock-flow residual), with
-    primary balance = balance + interest paid, i = implicit rate. We split (i-g) into interest and growth effects:
-    interest = i/(1+g) * d_{t-1},  growth = -g/(1+g) * d_{t-1}.
+    d_t - d_{t-1} = -pb_t + (i_t - g_t)/(1+g_t) * d_{t-1} (+ stock-flow residual), with pb the primary balance
+    (balance + interest paid) and i = I_t / D_{t-1} the implicit rate. Interest and primary balance are already in % of
+    year-t GDP, so i/(1+g) * d_{t-1} = I_t/Y_t is the interest ratio itself and neither term is divided by (1+g) again:
+    interest = interest_t,  primary balance = -(balance_t + interest_t),  growth = -g/(1+g) * d_{t-1}.
     """
     d = wide(panel, "gov_debt_pct_gdp")[iso3]
     bal = wide(panel, "gov_balance_pct_gdp")[iso3]
@@ -116,9 +121,9 @@ def debt_decomposition(panel: pd.DataFrame, iso3: str, start: int, end: int) -> 
     rows = []
     for t in range(start + 1, end + 1):
         d0 = d[t - 1]
-        interest = intr[t] / (1 + g[t])  # = i*d0/(1+g)
+        interest = intr[t]  # = i*d0/(1+g), already a share of year-t GDP
         growth = -g[t] / (1 + g[t]) * d0
-        primary = -(bal[t] + intr[t]) / (1 + g[t])
+        primary = -(bal[t] + intr[t])
         total = d[t] - d0
         rows.append({"primary balance": primary, "interest": interest, "nominal growth": growth, "other (stock-flow)": total - primary - interest - growth})
     return pd.DataFrame(rows).sum()
@@ -242,7 +247,9 @@ GAP_GROUPS = {  # theme group -> [(indicator, label)]: the indicators used for t
 
 
 def gap_table(panel: pd.DataFrame, window: tuple[int, int]) -> pd.DataFrame:
-    """One row per GAP_GROUPS indicator: Italy and median-of-others (window mean), and the gap in cross-country SDs."""
+    """One row per GAP_GROUPS indicator: Italy and median-of-others (window mean), and the gap in cross-country SDs. Years on a new
+    basis (`before_breaks`) are left out, so a window mean never mixes the two sides of a series break."""
+    panel = before_breaks(panel)
     rows = []
     for group, items in GAP_GROUPS.items():
         for ind, label in items:

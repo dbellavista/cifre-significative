@@ -15,6 +15,7 @@ from cifresignificative.studies.cesena.analysis.fiscal import (
     compare_fiscal_regimes,
     mission_allocation_summary,
 )
+from cifresignificative.studies.cesena.analysis.flood import compare_flood_tiers
 from cifresignificative.studies.cesena.analysis.hours import (
     ER_PROVINCES,
     UNIT,
@@ -189,6 +190,38 @@ def _fiscal(c: _Claims, p: Path) -> None:
     c.add("tari_peers_booked_n", len(booked), f"{len(booked)} of {len(tari_pc) - 1}", "01", "2024, waste tax above 100 euro per resident", src)
     c.add("tari_peers_booked_lo", booked.min(), eur(booked.min(), 0), "01", "2024, per resident", src)
     c.add("tari_peers_booked_hi", booked.max(), eur(booked.max(), 0), "01", "2024, per resident", src)
+    # The same perimeter for the latest closed year (2025), ids suffixed `_2025`; the 2024 ids above stay as published in post 00
+    if 2025 in set(sc["year"]):
+        y5 = sc[sc["year"] == 2025].set_index("comune_id")
+        y5 = y5.assign(cons_x=y5["consolidated_correnti_pc"] - y5["tari_tarsu_cassa_eur"] / y5["pop_total"])
+        for cid, col in (("direct_current", "direct_correnti_pc"), ("consolidated_current", "consolidated_correnti_pc"), ("consolidated_current_x", "cons_x"),
+                         ("consolidated_personnel", "consolidated_personale_pc"), ("unione_share", "unione_correnti_pc")):
+            rk, n = _rank(y5[col])
+            c.add(f"{cid}_2025", y5.loc[CESENA, col], eur(y5.loc[CESENA, col], 0), "01", "2025", src, rk, n)
+            for tag, med in (("core", y5.loc[CORE, col].median()), ("all", y5.drop(index=CESENA)[col].median())):
+                if cid == "unione_share":
+                    continue
+                c.add(f"{cid}_2025_{tag}", med, eur(med, 0), "01", "2025", src)
+                c.add(f"{cid}_2025_{tag}_gap", (y5.loc[CESENA, col] / med - 1) * 100, pct((y5.loc[CESENA, col] / med - 1) * 100, 1), "01", "2025", src)
+        c.add("transfer_to_unione_2025", y5.loc[CESENA, "netted_correnti_eur"], meur(y5.loc[CESENA, "netted_correnti_eur"], 2), "01", "2025", src)
+    # January-October of the year in progress against the same months of 2025 (monthly SIOPE files, when downloaded)
+    from cifresignificative.core.sources import siope
+    from cifresignificative.studies.cesena.analysis.fiscal import months_consolidated
+
+    if all(siope.months_path(yr, kind=k).exists() for yr in (2025, 2026) for k in ("Spesa", "Entrata")):
+        demo = pd.read_parquet(p / "demography.parquet")
+        m = {yr: months_consolidated(yr, 10, demo) for yr in (2025, 2026)}
+        for yr in (2025, 2026):
+            s = m[yr]["cons_x_pc"]
+            rk, n = _rank(s)
+            c.add(f"months_cons_x_{yr}", s[CESENA], eur(s[CESENA], 0), "01", f"January-October {yr}, cash, net of waste-tax receipts", src, rk, n)
+            for tag, med in (("core", s[CORE].median()), ("all", s.drop(index=CESENA).median())):
+                c.add(f"months_cons_x_{yr}_{tag}_gap", (s[CESENA] / med - 1) * 100, pct((s[CESENA] / med - 1) * 100, 1), "01", f"January-October {yr}", src)
+        g = (m[2026]["consolidated_correnti_cassa_eur"] / m[2025]["consolidated_correnti_cassa_eur"] - 1) * 100
+        rk, n = _rank(g)
+        c.add("months_growth_cesena", g[CESENA], pct(g[CESENA], 1), "01", "January-October 2026 on 2025, nominal euro", src, rk, n)
+        c.add("months_growth_core", g[CORE].median(), pct(g[CORE].median(), 1), "01", "January-October 2026 on 2025, nominal euro", src)
+        c.add("months_growth_all", g.drop(index=CESENA).median(), pct(g.drop(index=CESENA).median(), 1), "01", "January-October 2026 on 2025, nominal euro", src)
     cur = cp[cp["comune_id"] == CESENA].set_index("year")["spese_correnti_cassa_eur"]
     for y in (2022, 2023):
         c.add(f"current_cash_{y}", cur[y], meur(cur[y], 1), "01", f"{y}, cash current spending, Comune alone", src)
@@ -309,11 +342,14 @@ def _fiscal(c: _Claims, p: Path) -> None:
         printed = risk[["negative_operations_3y", "losses_over_15pct", "going_concern_doubt"]].any(axis=1)
         c.add("risk_companies", risk["company"].nunique(), f"{risk['company'].nunique()}", "01", "controlled companies in the 2023 and 2025 risk reports", "controlled_risk.parquet")
         c.add("risk_printed_alarms", printed.sum(), f"{printed.sum()}", "01", "company-years with any of the three printed alarms, 2023 and 2025", "controlled_risk.parquet")
+        c.add("risk_company_years", len(risk), f"{len(risk)}", "01", "company-years in the 2023 and 2025 risk reports", "controlled_risk.parquet")
+        # Ratio breaches are our reading of the thresholds, not alarms of the report: ids and texts name the company by role, not by name (author decision 2026-12-03).
+        # The names below only match the rows of the Comune's table.
         f25 = risk[(risk["company"] == "Filiera Ortofrutticola Romagnola") & (risk["year"] == 2025)].iloc[0]
-        c.add("risk_filiera_liquidity_2025", f25["liquidity_index"], f"{f25['liquidity_index']:.2f}", "01", "2025 accounts, current assets over current liabilities", "controlled_risk.parquet")
-        c.add("risk_filiera_structure_2025", f25["structure_index"], f"{f25['structure_index']:.2f}", "01", "2025 accounts, financial-structure index", "controlled_risk.parquet")
+        c.add("risk_supply_chain_liquidity_2025", f25["liquidity_index"], f"{f25['liquidity_index']:.2f}", "01", "2025 accounts, fruit-and-vegetable supply-chain company, current assets over current liabilities", "controlled_risk.parquet")
+        c.add("risk_supply_chain_structure_2025", f25["structure_index"], f"{f25['structure_index']:.2f}", "01", "2025 accounts, fruit-and-vegetable supply-chain company, financial-structure index", "controlled_risk.parquet")
         u23 = risk[(risk["company"] == "Unica Reti") & (risk["year"] == 2023)].iloc[0]
-        c.add("risk_unica_liquidity_2023", u23["liquidity_index"], f"{u23['liquidity_index']:.2f}", "01", "2023 accounts, current assets over current liabilities", "controlled_risk.parquet")
+        c.add("risk_network_liquidity_2023", u23["liquidity_index"], f"{u23['liquidity_index']:.2f}", "01", "2023 accounts, network-asset holding company, current assets over current liabilities", "controlled_risk.parquet")
         ratio_alarms = risk[["structure_alarm", "liquidity_alarm", "charges_alarm"]].any(axis=1)
         c.add("risk_ratio_alarm_years", ratio_alarms.sum(), f"{ratio_alarms.sum()}", "01", "company-years with a ratio below or above its threshold", "controlled_risk.parquet")
     acc = fiscal[(fiscal["regime"] == "dlgs118") & (fiscal["budget_type"] == "consuntivo") & fiscal["year"].isin([2017, 2018])][["comune_id", "year", "rigidity_official_pct"]]
@@ -508,6 +544,7 @@ def _outcomes(c: _Claims, p: Path) -> None:
         rg = pd.read_csv(REVIEW_GROWTH, dtype={"comune_id": str})
         r = rg[(rg["measure"] == "mean_real_direct_hicp_eur") & (rg["comune_id"] == CESENA) & (rg["start"] == 2008) & (rg["end"] == 2024)].iloc[0]
         c.add("income_mean_0824_direct", r["growth_pct"], pct(r["growth_pct"]), "04", "2008-2024, direct annual HICP index", "reports/income_evidence/review_growth.csv", int(r["rank"]), int(r["cities"]))
+        c.add("income_mean_0824_direct_peer", r["peer_median_growth_pct"], pct(r["peer_median_growth_pct"]), "04", "2008-2024, direct annual HICP index, median of the other 12", "reports/income_evidence/review_growth.csv")
 
     co = pd.read_parquet(p / "cohort_by_period.parquet")
     for r in co.to_dict("records"):
@@ -734,16 +771,19 @@ def _evaluation(c: _Claims, p: Path) -> None:
     fb = fl.set_index("comune_id")
     for cid, name in ((CESENA, "cesena"), ("039010", "faenza"), ("037032", "imola")):
         c.add(f"flood_income_{name}", fb.loc[cid, "income_growth_22_23_pct"], pct(fb.loc[cid, "income_growth_22_23_pct"]), "05", "2022-2023", src)
-    tier = fl.groupby("flood_tier")[["income_growth_22_23_pct", "capitale_cassa_growth_22_24_pct", "capitale_cassa_growth_base_24_pct", "emp_growth_x10_22_24_pct"]].median()
-    for t, name in (("whole_territory", "whole"), ("not_listed", "unlisted")):
-        c.add(f"flood_income_{name}", tier.loc[t, "income_growth_22_23_pct"], pct(tier.loc[t, "income_growth_22_23_pct"]), "05", "2022-2023", src)
-        c.add(f"flood_capex22_{name}", tier.loc[t, "capitale_cassa_growth_22_24_pct"], pct(tier.loc[t, "capitale_cassa_growth_22_24_pct"], 1), "05", "2022-2024", src)
-        c.add(f"flood_capexbase_{name}", tier.loc[t, "capitale_cassa_growth_base_24_pct"], pct(tier.loc[t, "capitale_cassa_growth_base_24_pct"], 1), "05", "2019-21 to 2024", src)
+    # Group medians without Cesena (the focus unit), over the three groups of Allegato 1
+    tier = compare_flood_tiers(fl).set_index("flood_tier")
+    for t, name in (("whole_territory", "whole"), ("part_territory", "part"), ("not_listed", "unlisted")):
+        w = f"median of the {t} group without Cesena ({tier.loc[t, 'municipalities']})"
+        c.add(f"flood_n_{name}", tier.loc[t, "n_municipalities"], f"n = {int(tier.loc[t, 'n_municipalities'])}", "05", w, src)
+        c.add(f"flood_income_{name}", tier.loc[t, "income_growth_22_23_pct_median"], pct(tier.loc[t, "income_growth_22_23_pct_median"]), "05", f"2022-2023, {w}", src)
+        c.add(f"flood_capex22_{name}", tier.loc[t, "capitale_cassa_growth_22_24_pct_median"], pct(tier.loc[t, "capitale_cassa_growth_22_24_pct_median"], 1), "05", f"2022-2024, {w}", src)
+        c.add(f"flood_capexbase_{name}", tier.loc[t, "capitale_cassa_growth_base_24_pct_median"], pct(tier.loc[t, "capitale_cassa_growth_base_24_pct_median"], 1), "05", f"2019-21 to 2024, {w}", src)
+        c.add(f"flood_emp_x10_{name}", tier.loc[t, "emp_growth_x10_22_24_pct_median"], pct(tier.loc[t, "emp_growth_x10_22_24_pct_median"]), "05", f"2022-2024, without food manufacturing, {w}", src)
     c.add("flood_capex22_cesena", fb.loc[CESENA, "capitale_cassa_growth_22_24_pct"], pct(fb.loc[CESENA, "capitale_cassa_growth_22_24_pct"], 1), "05", "2022-2024", src)
     c.add("flood_capexbase_cesena", fb.loc[CESENA, "capitale_cassa_growth_base_24_pct"], pct(fb.loc[CESENA, "capitale_cassa_growth_base_24_pct"], 1), "05", "2019-21 to 2024", src)
     c.add("flood_emp_all_cesena", fb.loc[CESENA, "emp_growth_22_24_pct"], pct(fb.loc[CESENA, "emp_growth_22_24_pct"]), "05", "2022-2024", src)
     c.add("flood_emp_x10_cesena", fb.loc[CESENA, "emp_growth_x10_22_24_pct"], pct(fb.loc[CESENA, "emp_growth_x10_22_24_pct"]), "05", "2022-2024", src)
-    c.add("flood_emp_x10_unlisted", tier.loc["not_listed", "emp_growth_x10_22_24_pct"], pct(tier.loc["not_listed", "emp_growth_x10_22_24_pct"]), "05", "2022-2024", src)
 
 
 def _hours(c: _Claims, p: Path) -> None:

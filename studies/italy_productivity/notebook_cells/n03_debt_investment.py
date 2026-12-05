@@ -62,7 +62,7 @@ print("Peak spread:", spread.idxmax(), round(spread.max(), 2), "| 2024:", round(
 NOTEBOOKS["03_debt_investment"].append((M, """## Takeaways (Eurostat general-government data; IMF for US/JP)
 - Debt was 106% of GDP in 2005 and 134% in 2024 (155% at the 2020 peak): the second highest in the EU27 in 2024, with interest at 3.9% of GDP against a 1.3% median.
 - **It is not a primary-deficit story.** Italy's average primary balance over 2005-2024 was +0.1% of GDP, versus -0.9% for the median, +0.6% Germany, -2.6% France, -2.7% Spain.
-- **It is an interest-and-growth story.** In 2005-2014 debt rose 28.8 pp: interest added +41 pp, offset by primary surpluses (-13) and nominal growth (-9). In 2014-2024 debt was nearly flat (-0.7 pp): interest still added +36 pp, but nominal growth (-42) paid it back, and primary balances turned to deficits (+11 pp).
+- **It is an interest-and-growth story.** In 2005-2014 debt rose 28.8 pp: interest added +42 pp, offset by primary surpluses (-13) and nominal growth (-9). In 2014-2024 debt was nearly flat (-0.7 pp): interest still added +37 pp, but nominal growth (-42) paid it back, and primary balances turned to deficits (+11 pp).
 - The Italy-Germany 10-year spread peaked at 4.0 pp in 2012 and was 1.4 pp in 2024.
 - **Public investment** (3.6% of GDP in 2024 vs 4.2% median) was much lower in 2012-2019 (2.2-2.6% of GDP vs a 3.2-3.9% median); total investment is back in line with the median (21.6% vs 21.2%), having dipped to about 17% in 2014.
 - The "other" bar is the stock-flow residual (debt changes not explained by deficit, interest and growth)."""))

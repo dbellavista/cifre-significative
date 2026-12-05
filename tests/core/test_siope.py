@@ -154,3 +154,42 @@ def test_cash_rigidity_is_personnel_interest_and_repayment_over_current_revenue(
     assert out.loc[2023, "rigidity_cash_pct"] == 25.0
     assert abs(out.loc[2023, "rigidity_cash_ex_tari_pct"] - 50 / 150 * 100) < 1e-9  # waste tax out of the denominator
     assert np.isnan(out.loc[2016, "rigidity_cash_pct"])  # 2016 macroaggregates unreadable: missing, not 7.5
+
+
+FORLI = "040012"
+
+
+def _forli(year: int, with_unione: bool = True) -> pd.DataFrame:
+    rows = [{**_entity("COMUNE DI FORLI'", "comune", FORLI, 100_000_000.0, 10_000_000.0, trasf_correnti_a_unioni_eur=5_000_000.0, trasf_capitale_a_unioni_eur=0.0), "year": year, "focal_comune_id": FORLI}]
+    if with_unione:
+        rows.append({**_entity("UNIONE DI COMUNI DELLA ROMAGNA FORLIVESE UNIONE MONTANA", "unione", None, 20_000_000.0, 0.0, trasf_correnti_a_comuni_eur=0.0, trasf_capitale_a_comuni_eur=0.0),
+                     "year": year, "unione_key": "unione_romagna_forlivese", "focal_comune_id": FORLI})
+    return pd.DataFrame(rows)
+
+
+def test_old_unione_name_is_read_as_the_same_entity():
+    """BDAP files the Unione della Romagna forlivese under another name in 2016-2021: the alias must map to the same Unione, not drop it."""
+    alias = "UNIONE DEI COMUNI DELLA ROMAGNA FORLIVESE-UNIONE MONTANA"
+    assert alias in siope.ALL_TARGET_NAMES
+    raw = pd.DataFrame([{"Descrizione Ente BDAP": alias, "Codice Gestionale Enti Locali": "U1010101001", "Importo cumulato": 1_000.0}])
+    row = siope.parse_annual_summary(raw, year=2021).iloc[0]
+    assert row["entity_type"] == "unione" and row["focal_comune_id"] == FORLI and row["entity_name"] == siope.UNIONI_ENTITIES["unione_romagna_forlivese"][0]
+    rev = pd.DataFrame([{"Descrizione Ente BDAP": alias, "Codice Gestionale Enti Locali": "E2010102003", "Importo cumulato": 1_000.0}])
+    assert siope.parse_revenue_summary(rev, year=2021).iloc[0]["entity_name"] == row["entity_name"]
+
+
+def test_unione_membership_by_year():
+    """Forlì left its Unione on 1 January 2022: a member year adds the Unione share and nets the transfer, a later year is the Comune alone."""
+    assert siope.is_unione_member(FORLI, 2021) and not siope.is_unione_member(FORLI, 2022) and siope.is_unione_member(CESENA, 2025)
+    member = siope.build_consolidated_panel(_forli(2021)).iloc[0]
+    assert member["consolidated_correnti_cassa_eur"] == pytest.approx(100_000_000.0 - 5_000_000.0 + 0.62 * 20_000_000.0)
+    left = siope.build_consolidated_panel(_forli(2022)).iloc[0]
+    assert left["unione_share_weight"] == 0.0 and left["netted_correnti_eur"] == 0.0
+    assert left["consolidated_correnti_cassa_eur"] == pytest.approx(100_000_000.0)  # payments to the Unione for services stay in its own spending
+
+
+def test_missing_unione_row_is_missing_not_zero():
+    """A member year without the Unione in the files must not look like an Unione that spent nothing."""
+    row = siope.build_consolidated_panel(_forli(2021, with_unione=False)).iloc[0]
+    assert np.isnan(row["consolidated_correnti_cassa_eur"]) and np.isnan(row["unione_correnti_share_eur"])
+    assert row["spese_correnti_cassa_eur"] == 100_000_000.0  # the direct figures stay

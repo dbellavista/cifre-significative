@@ -217,8 +217,8 @@ def italy_exploratory(T: pd.DataFrame, xs: list[str], ys: list[str] = OUTCOMES, 
                 xz = pd.Series(xa).groupby(zg).transform("mean")
                 null_z[k] = corr._corr(xa - xz.to_numpy(), dz[y].to_numpy(), "spearman")[0]
             loo = [corr._corr(np.delete(a, i), np.delete(b, i), "spearman")[0] for i in range(len(d))]
-            rows.append({"x": x, "y": y, "n": len(d), "rho": rho, "p_asymptotic": p_asym, "p_perm": float((np.abs(null_raw) >= abs(rho) - 1e-12).mean()), "rho_within_zone": rho_z,
-                         "p_perm_within_zone": float((np.abs(null_z) >= abs(rho_z) - 1e-12).mean()), "loo_min_rho": float(np.nanmin(loo)), "loo_max_rho": float(np.nanmax(loo)),
+            rows.append({"x": x, "y": y, "n": len(d), "rho": rho, "p_asymptotic": p_asym, "p_perm": float((1 + (np.abs(null_raw) >= abs(rho) - 1e-12).sum()) / (1 + n_perm)), "rho_within_zone": rho_z,
+                         "p_perm_within_zone": float((1 + (np.abs(null_z) >= abs(rho_z) - 1e-12).sum()) / (1 + n_perm)), "loo_min_rho": float(np.nanmin(loo)), "loo_max_rho": float(np.nanmax(loo)),
                          "loo_sign_flips": int(sum(np.sign(r) != np.sign(rho) for r in loo))})
     out = pd.DataFrame(rows)
     if len(out):

@@ -12,3 +12,4 @@ data/external/source/euklems/
 .claude/settings.local.json
 .obsidian
 *.swp
+reporting/node_modules/

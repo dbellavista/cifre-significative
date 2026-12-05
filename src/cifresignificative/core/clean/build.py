@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from cifresignificative.core import electricity_carbon
 from cifresignificative.core.catalog import (
     EUROSTAT,
     EUROSTAT_EARNINGS,
@@ -30,8 +31,11 @@ from cifresignificative.core.sources import (
     cohesion,
     cpt,
     daily_yields,
+    eea_electricity,
+    ember,
     eqi,
     euklems,
+    eurostat,
     gisco_nuts,
     imf,
     istat,
@@ -60,6 +64,8 @@ RAW_MIGRATION = Path("data/raw/eurostat_migration")
 RAW_INCOME = Path("data/raw/eurostat_income")
 RAW_SELFEMP = Path("data/raw/eurostat_selfemp")
 RAW_SIZE = Path("data/raw/eurostat_size")
+RAW_MARKUP = Path("data/raw/eurostat_markup")
+RAW_BD = Path("data/raw/eurostat_bd")
 OUT_DIR = Path("data/processed")
 COLS = ["iso3", "geo", "year", "indicator", "value", "flag", "theme", "source"]
 
@@ -374,6 +380,40 @@ def build_size() -> pd.DataFrame:
     return d[["iso3", "geo", "year", "vintage", "nace_r2", "size_emp", "enterprises", "persons", "va_meur", "pli", "flag"]]
 
 
+def build_markup() -> pd.DataFrame:
+    """National-accounts inputs of the accounting markup: one row per (iso3, year, nace_r2) with output `p1`, value added `b1g`, compensation of employees `d1`, other taxes less subsidies on production `d29x39` (EUR million,
+    current prices), total employment `emp` and employees `sal` (thousand persons, domestic concept) and `flag`, the union of the Eurostat flag characters. The markup itself is computed by the study (`analysis/markup.py`)."""
+    cols, flags = {}, []
+    for f in ("markup_na_cp_meur", "markup_na_emp_ths"):
+        df = jsonstat.parse(RAW_MARKUP / f"{f}.json", keep=("na_item", "nace_r2"))
+        df = df[df.geo.isin(jsonstat.ISO3)].set_index(["geo", "year", "nace_r2", "na_item"])
+        cols.update({k.lower(): v for k, v in df["value"].unstack("na_item").items()})
+        flags.append(df["flag"].fillna("").groupby(level=["geo", "year", "nace_r2"]).agg("".join))
+    w = pd.DataFrame(cols).rename(columns={"emp_dc": "emp", "sal_dc": "sal"})
+    w["flag"] = pd.concat(flags, axis=1).fillna("").agg("".join, axis=1).map(lambda f: "".join(sorted(set(f))) or None)
+    w = w.reset_index()
+    w["iso3"] = w.geo.map(jsonstat.ISO3)
+    return w[["iso3", "geo", "year", "nace_r2", "p1", "b1g", "d1", "d29x39", "emp", "sal", "flag"]]
+
+
+def build_business_demography() -> pd.DataFrame:
+    """Enterprise births and deaths: one row per (iso3, year, vintage, nace_r2) with active enterprises, births and deaths (numbers) and `flag` (union of the flag characters; `p` = provisional, usual for the deaths of the last year).
+    `vintage` = `old` (bd_9bd_sz_cl_r2, 2004-2020, economy `B-S_X_K642`) or `new` (bd_size, 2021 onwards, economy `B-S_X_O_S94`): never combine the two."""
+    out = []
+    for vintage, dim, codes in (("old", "indic_sb", {"V11910": "active", "V11920": "births", "V11930": "deaths"}), ("new", "indic_sbs", {"ENT_NR": "active", "ENT_BRTH_NR": "births", "ENT_DTH_NR": "deaths"})):
+        df = jsonstat.parse(RAW_BD / f"bd_{vintage}.json", keep=(dim, "nace_r2"))
+        df = df[df.geo.isin(jsonstat.ISO3)]
+        df = df.assign(item=df[dim].map(codes)).set_index(["geo", "year", "nace_r2", "item"])
+        w = df["value"].unstack("item")
+        w["flag"] = df["flag"].fillna("").groupby(level=["geo", "year", "nace_r2"]).agg("".join).map(lambda f: "".join(sorted(set(f))) or None)
+        out.append(w.reset_index().assign(vintage=vintage))
+    d = pd.concat(out, ignore_index=True)
+    if "new" in set(d.vintage):  # the new table carries some deaths for 2019-2020 (reference years before the new regulation): kept out so that the vintages do not overlap
+        d = d[(d.vintage == "old") | (d.year >= 2021)]
+    d["iso3"] = d.geo.map(jsonstat.ISO3)
+    return d[["iso3", "geo", "year", "vintage", "nace_r2", "active", "births", "deaths", "flag"]].reset_index(drop=True)
+
+
 def build_sectors() -> pd.DataFrame:
     """Industry table: one row per (iso3, year, nace_r2) with real/nominal gross value added and hours worked."""
     cols = {}
@@ -461,6 +501,18 @@ if __name__ == "__main__":
     size.to_parquet(OUT_DIR / "size_class.parquet", index=False)
     print(f"size class: {len(size)} rows, {size.iso3.nunique()} countries, vintages {size.groupby('vintage').year.agg(['min', 'max']).to_dict('index')}")
     print(f"self-employment: {len(se)} rows")
+    mk = build_markup()
+    mk.to_parquet(OUT_DIR / "markup.parquet", index=False)
+    print(f"markup inputs: {len(mk)} rows, {mk.iso3.nunique()} countries, {mk.year.min()}-{mk.year.max()}")
+    bd = build_business_demography()
+    bd.to_parquet(OUT_DIR / "business_demography.parquet", index=False)
+    print(f"business demography: {len(bd)} rows, vintages {bd.groupby('vintage').year.agg(['min', 'max']).to_dict('index')}")
+    if (eurostat.ELECTRICITY_DIR / "elec_supply.json").exists() and eea_electricity.RAW.exists() and ember.RAW.exists():
+        elec = electricity_carbon.compute(electricity_carbon.load_inputs())  # consumption-based intensity, imports included (method and bounds in the module docstring)
+        elec.to_parquet(OUT_DIR / "electricity_carbon.parquet", index=False)
+        print(f"electricity carbon intensity: {len(elec)} rows, {elec.year.min()}-{elec.year.max()} (last year provisional), methods {sorted(elec.method.unique())}")
+    else:
+        print("electricity carbon intensity: raw EEA, Ember or Eurostat electricity files not present, skipped (fetch --only elec_supply ...)", file=sys.stderr)
     inc = build_income()
     inc.to_parquet(OUT_DIR / "income_dist.parquet", index=False)
     print(f"income distribution: {len(inc)} rows")

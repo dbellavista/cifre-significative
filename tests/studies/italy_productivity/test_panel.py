@@ -1,4 +1,4 @@
-"""Sanity checks on the built panel (skipped until `fetch` + `build` have been run)."""
+"""Sanity checks on the built panel and processed tables (data tests skip until `fetch` + `build` have been run; offline tests always run)."""
 from pathlib import Path
 from typing import cast
 
@@ -12,12 +12,19 @@ def _ts(s: str) -> pd.Timestamp:
 
 
 PANEL = Path("data/processed/panel.parquet")
-pytestmark = pytest.mark.skipif(not PANEL.exists(), reason="panel not built")
+
+
+def _need(path: str | Path) -> Path:
+    """Skip the calling test when a processed table is absent (no module-level skip: the offline tests below must still run)."""
+    path = Path(path)
+    if not path.exists():
+        pytest.skip(f"{path.name} not built")
+    return path
 
 
 @pytest.fixture(scope="module")
 def panel():
-    return pd.read_parquet(PANEL)
+    return pd.read_parquet(_need(PANEL))
 
 
 def test_unique_keys(panel):
@@ -56,12 +63,10 @@ def test_pisa_italy_2018(panel):
 
 
 def test_regional_italy_has_21_nuts2():
-    path = Path("data/processed/regional.parquet")
-    if not path.exists():
-        pytest.skip("regional not built")
-    r = pd.read_parquet(path)
+    r = pd.read_parquet(_need("data/processed/regional.parquet"))
     it = r[(r.country == "IT") & (r.indicator == "nuts2_gdp_pps_pc_eu27")]
-    assert it.geo.nunique() >= 19  # 21 NUTS2 regions; some code revisions over time
+    assert it.geo.nunique() == 21 and (it.groupby("year").geo.nunique() == 21).all()  # NUTS 2016 codes (ITH1/ITH2 = Bolzano/Trento), every year complete
+    assert {g[:3] for g in it.geo} == {"ITC", "ITF", "ITG", "ITH", "ITI"}
 
 
 def test_vat_gap_italy_2023(panel):
@@ -75,10 +80,7 @@ def test_wgi_scores_in_range(panel):
 
 
 def test_sector_table_covers_italy():
-    path = Path("data/processed/sectors.parquet")
-    if not path.exists():
-        pytest.skip("sectors not built")
-    s = pd.read_parquet(path)
+    s = pd.read_parquet(_need("data/processed/sectors.parquet"))
     it = s[(s.iso3 == "ITA") & (s.year == 2019)]
     assert it.nace_r2.nunique() == 10 and it[["gva_clv20_meur", "hours_ths"]].notna().all().all()
 
@@ -86,9 +88,11 @@ def test_sector_table_covers_italy():
 def test_earnings_break_year_is_flagged_and_on_the_annual_scale(panel):
     """2024 starts a new basis of the average wage (catalog.SERIES_BREAKS): the point is kept, flagged, and annual (it was published monthly until November 2026)."""
     from cifresignificative.core.catalog import EXCLUDED_POINTS, SERIES_BREAKS
-    for (ind, year) in EXCLUDED_POINTS:
+    for (ind, year) in EXCLUDED_POINTS:  # empty since the November 2026 rescale; the loop guards future exclusions
         assert not ((panel.indicator == ind) & (panel.year == year)).any()
+    assert SERIES_BREAKS, "the earnings break must stay declared"
     for ind, year in SERIES_BREAKS.items():
+        assert ((panel.indicator == ind) & (panel.year == year)).any(), f"{ind} {year} must be kept, not dropped"
         d = panel[(panel.indicator == ind) & (panel.iso3 == "ITA")].set_index("year")
         assert "b" in str(d.flag[year]) and 0.8 < d.value[year] / d.value[year - 1] < 1.25
 
@@ -99,9 +103,7 @@ def test_women_managers_share_is_a_percentage(panel):
 
 
 def test_cofog_groups_add_up_to_total():
-    path = Path("data/processed/spending.parquet")
-    if not path.exists():
-        pytest.skip("spending not built")
+    _need("data/processed/spending.parquet")
     from cifresignificative.studies.italy_productivity.analysis.data import (
         cofog_groups,
         load_spending,
@@ -172,10 +174,10 @@ def test_new_series_present_and_sane(panel):
 
 
 def test_long_history_and_projection_tables():
-    lh = pd.read_parquet("data/processed/long_history.parquet")
+    lh = pd.read_parquet(_need("data/processed/long_history.parquet"))
     ita = lh[(lh.iso3 == "ITA") & (lh.variable == "gov_debt_pct_gdp")].set_index("year").value
     assert ita.index.min() <= 1962 and abs(ita.loc[2005] - 106.2) < 1.0
-    ar = pd.read_parquet("data/processed/ageing_report.parquet")
+    ar = pd.read_parquet(_need("data/processed/ageing_report.parquet"))
     pen = ar[(ar.iso3 == "ITA") & (ar.variable == "Public pensions, gross") & (ar.year == 2022)].value.item()
     assert abs(pen - 15.6) < 0.2
 
@@ -248,26 +250,20 @@ def test_mef_tax_gap_matches_report_tables():
 
 
 def test_euklems_growth_accounts_if_available():
-    path = Path("data/processed/euklems_growth.parquet")
-    if not path.exists():
-        pytest.skip("EU KLEMS raw file not downloaded")
-    e = pd.read_parquet(path)
+    e = pd.read_parquet(_need("data/processed/euklems_growth.parquet"))  # the EU KLEMS raw file is not redistributed
     t = e[(e.iso3 == "ITA") & (e.nace_r2_code == "MARKT") & e.year.between(1996, 2019)].groupby("variable").value.mean()
     assert abs(t["LP1_G"] - 0.60) < 0.05 and t["LP1ConTFP"] < 0
 
 
 def test_bready_italian_cities():
-    path = Path("data/processed/italy_bready_cities.parquet")
-    if not path.exists():
-        pytest.skip("B-READY file not downloaded")
-    d = pd.read_parquet(path)
+    d = pd.read_parquet(_need("data/processed/italy_bready_cities.parquet"))
     assert d.city.nunique() == 13 and d.score.between(0, 100).all()
     t = d[(d.level == "topic") & (d.city == "Milan") & (d.topic == "Business Entry")].score.item()
     assert abs(t - 84.0) < 0.5
 
 
 def test_esif_absorption_table():
-    d = pd.read_parquet("data/processed/esif_absorption.parquet")
+    d = pd.read_parquet(_need("data/processed/esif_absorption.parquet"))
     it = d[(d.geo == "IT") & d.fund.isin(["ERDF", "ESF", "CF", "YEI"])][["planned", "spent"]].sum()
     assert 90 < it.spent / it.planned * 100 < 100 and it.planned > 6e10
 
@@ -282,8 +278,7 @@ def test_istat_unobserved_economy():
 
 
 def test_cofog_euro_groups_add_up_to_total():
-    if not Path("data/processed/spending.parquet").exists():
-        pytest.skip("spending not built")
+    _need("data/processed/spending.parquet")
     from cifresignificative.studies.italy_productivity.analysis.data import (
         ITALY,
         italy_cofog_euro,
@@ -321,3 +316,14 @@ def test_before_breaks_drops_the_years_on_a_new_basis(panel):
         assert d[d.indicator == ind].year.max() == year - 1 and panel[panel.indicator == ind].year.max() >= year
     assert len(panel) - len(d) == sum(((panel.indicator == i) & (panel.year >= y)).sum() for i, y in SERIES_BREAKS.items())
     assert corr.panel_matrix(panel)["net_earnings_pps"].dropna().index.get_level_values("year").max() < SERIES_BREAKS["net_earnings_pps"]
+
+
+@pytest.mark.parametrize("table", ["panel", "regional", "regional_extra", "highfreq", "daily_yields"])
+def test_every_processed_indicator_has_a_bilingual_glossary_row(table):
+    """Project rule: every indicator needs an EN/IT glossary row; the tooling test covers the catalog lists, this one the built tables (regional_extra and daily_yields are built outside those lists)."""
+    from cifresignificative.core import glossary
+    g = glossary.load()
+    ind = set(pd.read_parquet(_need(f"data/processed/{table}.parquet")).indicator)
+    assert ind and not ind - set(g.index), sorted(ind - set(g.index))
+    rows = g.loc[sorted(ind)]
+    assert (rows[["title_en", "title_it", "definition_en", "definition_it"]].fillna("") != "").all().all()

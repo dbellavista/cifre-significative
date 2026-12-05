@@ -94,3 +94,22 @@ EN = {
 }
 
 EN.update({name: name for name in ["Amato I (1992)", "Amato II (2000)", "Andreotti VI (1989)", "Andreotti VII (1991)", "Berlusconi I (1994)", "Berlusconi II (2001)", "Berlusconi III (2005)", "Berlusconi IV (2008)", "Ciampi (1993)", "Conte I (2018)", "Conte II (2019)", "D'Alema I-II (1998)", "De Mita (1988)", "Dini (1995)", "Draghi (2021)", "Gentiloni (2016)", "Letta (2013)", "Meloni (2022)", "Monti (2011)", "Prodi I (1996)", "Prodi II (2006)", "Renzi (2014)"]})
+
+EN.update({  # post 03: regulation; ranks are #N in English (1 = most restrictive)
+    "Commercialisti": "Accountants", "Architetti": "Architects", "Barriere nei servizi": "Barriers in services", "Commercio al dettaglio": "Retail trade",
+    "Ingegneri": "Engineers", "Avvocati": "Lawyers", "Telecomunicazioni": "Telecommunications", "Energia": "Energy",
+    "Settori a rete (media)": "Network sectors (average)", "Appalti pubblici": "Public procurement",
+    "Elettricità e gas": "Electricity and gas", "Trasporto terrestre": "Land transport", "Servizi legali e contabili": "Legal and accounting",
+    "Architettura e ingegneria": "Architecture and engineering", "Trasporto per vie d'acqua": "Water transport", "Trasporto aereo": "Air transport",
+    "Indicatore OCSE (0-6, più alto = più restrittivo)": "OECD indicator (0-6, higher = more restrictive)", "Indicatore OCSE (0-6)": "OECD indicator (0-6)",
+    "Regolamentazione dei mercati, 2018\nItalia (barra), mediana degli altri (rombo)": "Product market regulation, 2018\nItaly (bar), median of others (diamond)",
+    "Regolamentazione del settore (← meno restrittivo, più restrittivo →)": "Sector regulation (← less restrictive, more restrictive →)",
+    "Crescita della produttività\n(← più lenta, più rapida →)": "Productivity growth\n(← slower, faster →)",
+    "Correlazione +0.00": "Correlation +0.00", "Punti blu: Italia": "Blue dots: Italy",
+    "139 coppie paese-settore, sette settori\nposizione dentro ogni settore": "139 country-sector pairs, seven sectors\nrank within each sector",
+    "Crescita della produttività oraria (% l'anno)": "Hourly productivity growth (% per year)", "% l'anno": "% per year",
+    "Dal 2005-07 al 2017-19, per settore\nItalia (cerchio), mediana degli altri (rombo)": "From 2005-07 to 2017-19, by sector\nItaly (circle), median of others (diamond)",
+    "Italia a metà\nclassifica": "Italy in the middle\nof the EU ranking", "Regolamentazione: indice OCSE, 2023\n(0-6)": "Regulation: OECD index, 2023 (0-6)",
+    "Italia (#13 su 27)": "Italy (#13 of 27)", "Mediana altri 26 UE": "Median of other 26 EU",
+})
+EN.update({f"{it} (#1 su 2)": f"{en} (#1 of 2)" for it, en in [("Elettricità e gas", "Electricity and gas"), ("Commercio al dettaglio", "Retail trade"), ("Trasporto terrestre", "Land transport"), ("Telecomunicazioni", "Telecommunications"), ("Servizi legali e contabili", "Legal and accounting"), ("Architettura e ingegneria", "Architecture and engineering"), ("Trasporto per vie d'acqua", "Water transport")]})
