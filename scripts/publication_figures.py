@@ -887,6 +887,88 @@ def cover06(d: dict) -> None:
     _cover("06", "Un divario femminile", "Donne occupate 20-64, 2° trim. 2026", [("Italia", it, ITALY_C), ("Mediana degli altri 26", md, EU_C)], lambda v: f"{_r1(v)}%", md)
 
 
+def _quarter_it(q: str) -> str:
+    """'2026-Q2' -> '2° trimestre 2026'."""
+    y, n = q.split("-Q"); return f"{n}° trimestre {y}"
+
+
+def social06(d: dict) -> None:
+    """Instagram carousel 4:5 (1080x1350): the cover as 100 women (Italy blue, the gap to the median orange), then one finding per slide; values from the same data as the figures."""
+    from cifresignificative.core.viz import social as S
+    out = OUT.parent / "social"; W, H = S.FEED; neg = lambda v: f"−{_r1(v)}"
+    f_it, f_md, f_rk, f_n = _vs06(d["f"].loc[Q06]); m_it, m_md, _, _ = _vs06(d["m"].loc[Q06])
+    IT, MD = round(f_it), round(f_md); assert f_rk == f_n and abs((f_md - f_it) - (MD - IT)) < 0.6, (f_it, f_md, f_rk)
+    src_q = f"Eurostat, {_quarter_it(Q06)} · elaborazione propria"; slides = []
+
+    # 1 cover: 100 women aged 20-64, 59 at work in Italy, 17 more at the median of the other 26
+    s = 60; gx, gy = 70, 330; gw = 10 * s; lx = gx + gw + 40
+    pm, ym, _ = S.level(gx, gy, s, MD, S.ORANGE, ext_r=30); pi, _, yi = S.level(gx, gy, s, IT, S.BLUE, ext_r=30)
+    b = S.text(W / 2, 160, "Quante donne lavorano?", 76, weight=800) + S.text(W / 2, 228, "Su 100 donne dai 20 ai 64 anni", 38, S.DIM)
+    b += S.people_grid(gx, gy, s, [(IT, S.BLUE), (MD - IT, S.ORANGE)]) + pm + pi
+    b += S.text(lx, ym - 82, f"{MD}", 92, S.ORANGE, 800, "start") + S.text(lx, ym - 42, "Altri paesi UE", 32, S.ORANGE, 700, "start") + S.text(lx, ym - 10, "valore mediano", 26, S.DIM, anchor="start")
+    b += S.text(lx, yi + 78, f"{IT}", 92, S.BLUE, 800, "start") + S.text(lx, yi + 118, "Italia", 32, S.BLUE, 700, "start") + S.text(lx, yi + 150, f"ultima su {f_n}", 26, S.DIM, anchor="start")
+    b += S.text(W / 2, gy + gw + 110, f"In Italia {MD - IT} donne in meno al lavoro", 46, weight=700) + S.text(W - 70, H - 110, "Scorri →", 26, S.DIM, 600, "end")
+    slides.append(b + S.footer(W, H - 110, src_q))
+
+    # 2 the gap is almost all among women: men and women on one 0-100 line each
+    X = lambda v: 120 + 840 * v / 100
+    b = S.lines(W / 2, 150, ["Lo scarto è quasi", "tutto tra le donne"], 68, 80, weight=800) + S.text(W / 2, 300, "Occupati su 100 persone dai 20 ai 64 anni", 34, S.DIM)
+    for y0, lab, it, md in [(470, "Uomini", m_it, m_md), (860, "Donne", f_it, f_md)]:
+        b += S.text(120, y0, lab, 44, weight=700, anchor="start") + S.text(960, y0, f"{neg(md - it)} punti", 56, weight=800, anchor="end")
+        ty = y0 + 170
+        b += f'<rect x="120" y="{ty - 6}" width="840" height="12" rx="6" fill="{S.FAINT}"/><rect x="{X(it):.1f}" y="{ty - 6}" width="{X(md) - X(it):.1f}" height="12" fill="{S.FG}"/>'
+        b += f'<circle cx="{X(it):.1f}" cy="{ty}" r="20" fill="{S.BLUE}"/><circle cx="{X(md):.1f}" cy="{ty}" r="20" fill="{S.ORANGE}"/>'
+        b += S.text(X(it) - 12, ty - 42, _r1(it), 44, S.BLUE, 800, "end") + S.text(X(md) + 12, ty - 42, _r1(md), 44, S.ORANGE, 800, "start")
+        b += S.text(X(it) - 12, ty + 62, "Italia", 28, S.BLUE, 700, "end") + S.text(X(md) + 12, ty + 62, "Mediana altri 26", 28, S.ORANGE, 700, "start")
+    slides.append(b + S.footer(W, H - 110, src_q))
+
+    # 3 men minus women, quarterly since 2009: Italy flat since 2014, the others still falling
+    g = d["m"] - d["f"]; g = g[g.notna().sum(axis=1) == len(EU27_ISO3)].loc[:Q06]; gi = g[ITALY]; gm = g.drop(columns=ITALY).median(axis=1)
+    x0, x1, y0, y1, top = 110, 830, 1040, 420, 28; n = len(g); P = lambda i, v: (x0 + (x1 - x0) * i / (n - 1), y0 - (y0 - y1) * v / top)
+    path = lambda ser: "M" + " L".join(f"{P(i, v)[0]:.1f},{P(i, v)[1]:.1f}" for i, v in enumerate(ser.values))
+    b = S.lines(W / 2, 150, ["Un divario fermo", "da dieci anni"], 68, 80, weight=800) + S.lines(W / 2, 300, ["Occupazione degli uomini meno quella", "delle donne, in punti, dal 2009"], 34, 44, color=S.DIM)
+    b += f'<line x1="{x0}" y1="{y0}" x2="{x1}" y2="{y0}" stroke="{S.FAINT}" stroke-width="2"/>'
+    b += f'<path d="{path(gm)}" fill="none" stroke="{S.ORANGE}" stroke-width="6" stroke-linejoin="round"/><path d="{path(gi)}" fill="none" stroke="{S.BLUE}" stroke-width="8" stroke-linejoin="round"/>'
+    for ser, col, lab in [(gi, S.BLUE, "Italia"), (gm, S.ORANGE, "Mediana altri 26")]:
+        (ax, ay), (bx, by) = P(0, ser.iloc[0]), P(n - 1, ser.iloc[-1])
+        b += f'<circle cx="{ax:.1f}" cy="{ay:.1f}" r="9" fill="{col}"/><circle cx="{bx:.1f}" cy="{by:.1f}" r="12" fill="{col}"/>'
+        b += S.text(ax, ay - 24, _r1(ser.iloc[0]), 40, col, 800, "start") + S.text(bx + 24, by + 14, _r1(ser.iloc[-1]), 52, col, 800, "start") + S.text(bx + 24, by + 52, lab.split()[0], 26, col, 700, "start")
+    k14 = list(g.index).index("2014-Q1"); xm = P(k14, 0)[0]  # the post: Italy falls until 2014, then stays between 19 and 20
+    b += f'<line x1="{xm:.1f}" y1="{y1 - 20}" x2="{xm:.1f}" y2="{y0}" stroke="{S.MUTED}" stroke-width="2" stroke-dasharray="6 6"/>' + S.text(xm, y0 + 50, "2014", 28, S.MUTED)
+    b += S.text(x0, y0 + 50, g.index[0][:4], 28, S.MUTED, anchor="start") + S.text(x1, y0 + 50, g.index[-1][:4], 28, S.MUTED, anchor="end")
+    print(f"06 social: men minus women {g.index[0]} Italy {gi.iloc[0]:.1f} median {gm.iloc[0]:.2f} -> {g.index[-1]} Italy {gi.iloc[-1]:.1f} median {gm.iloc[-1]:.2f}")
+    slides.append(b + S.footer(W, H - 110, f"Eurostat, dati trimestrali {g.index[0][:4]}-{g.index[-1][:4]} · elaborazione propria"))
+
+    # 4 involuntary part time: of 100 women in part time, how many want a full-time job they cannot find
+    inv = d["W"]("involuntary_part_time_female_15_64"); yi4 = int(inv[ITALY].dropna().index.max()); p_it, p_md, p_rk, p_n = _vs06(inv.loc[yi4]); PI, PM = round(p_it), round(p_md); assert p_rk == 1
+    s = 60; gx, gy = 70, 400; gw = 10 * s; lx = gx + gw + 40
+    pi, yb, _ = S.level(gx, gy, s, PI, S.BLUE, ext_r=30); pm, yo, _ = S.level(gx, gy, s, PM, S.ORANGE, ext_r=30)
+    b = S.lines(W / 2, 150, ["Part-time per scelta?"], 68, 80, weight=800) + S.lines(W / 2, 230, ["Su 100 donne in part-time, quante vorrebbero", f"un lavoro a tempo pieno senza trovarlo ({yi4})"], 34, 44, color=S.DIM)
+    b += S.people_grid(gx, gy, s, [(PI, S.BLUE)]) + pi + pm
+    b += S.text(lx, yb - 82, f"{PI}", 92, S.BLUE, 800, "start") + S.text(lx, yb - 42, "Italia", 32, S.BLUE, 700, "start") + S.text(lx, yb - 10, f"prima su {p_n}", 26, S.DIM, anchor="start")
+    b += S.text(lx, yo - 82, f"{PM}", 92, S.ORANGE, 800, "start") + S.text(lx, yo - 42, "Altri paesi UE", 32, S.ORANGE, 700, "start") + S.text(lx, yo - 10, "valore mediano", 26, S.DIM, anchor="start")
+    b += S.text(W / 2, gy + gw + 100, "Quasi metà delle italiane in part-time", 42, weight=700) + S.text(W / 2, gy + gw + 152, "vorrebbe lavorare a tempo pieno", 42, weight=700)
+    print(f"06 social: involuntary part time {yi4} Italy {p_it:.1f} -> {PI}/100, median {p_md:.1f} -> {PM}/100, rank {p_rk}/{p_n}")
+    slides.append(b + S.footer(W, H - 110, f"Eurostat, {yi4}, donne 15-64 anni · elaborazione propria"))
+
+    # 5 the hourly pay gap looks small because it only compares people at work
+    pg = d["W"]("gender_pay_gap"); y5 = int(pg[ITALY].dropna().index.max()); g_it, g_md, _, _ = _vs06(pg.loc[y5]); low = int(pg.loc[y5].dropna().rank()[ITALY]) - 1
+    b = S.lines(W / 2, 150, ["Il divario di paga", "che sembra piccolo"], 68, 80, weight=800) + S.lines(W / 2, 300, ["Di quanto la paga oraria delle donne", f"è più bassa di quella degli uomini, {y5}"], 34, 44, color=S.DIM)
+    for y0, lab, v, col in [(500, "Italia", g_it, S.BLUE), (720, "Mediana altri 26", g_md, S.ORANGE)]:
+        b += S.text(240, y0, lab, 36, col, 700, "start") + S.text(240, y0 + 110, f"{_r1(v)}%", 110, col, 800, "start") + f'<rect x="240" y="{y0 + 140}" width="{600 * v / g_md:.1f}" height="18" fill="{col}"/>'
+    b += S.lines(W / 2, 1000, ["Ma il confronto conta solo chi lavora:", "dove lavorano poche donne, il divario", "misurato tende a essere più basso"], 36, 50, weight=600)
+    print(f"06 social: pay gap {y5} Italy {g_it:.1f} median {g_md:.2f}, {low} members lower")
+    slides.append(b + S.footer(W, H - 110, f"Eurostat, {y5}, imprese con almeno 10 dipendenti · elaborazione propria"))
+
+    # 6 close: what the data do not say, and where to read more
+    b = S.lines(W / 2, 330, ["Sono descrizioni,", "non spiegazioni"], 76, 92, weight=800)
+    b += S.lines(W / 2, 560, ["Un confronto tra paesi non dice quanto", "pesino la domanda di lavoro, la cura", "dei familiari, le norme sociali", "o le differenze tra Nord e Sud."], 38, 54, color=S.DIM)
+    b += S.text(W / 2, 900, "Post completo, fonti e codice", 44, weight=700) + S.text(W / 2, 970, "link in bio", 52, S.ORANGE, 800)
+    slides.append(b + S.footer(W, H - 110, "Fonti: Eurostat, elaborazione propria"))
+
+    for i, body in enumerate(slides, 1):
+        print(S.render(S.svg(S.FEED, body), out / f"06_instagram_{i}.png"))
+
 Y07 = 2024  # last year of COFOG spending by function for all 27 (2025 has only the EU aggregate on 5 December 2026)
 BASE07, POST07, LAST07 = slice(2008, 2010), slice(2015, 2019), slice(2021, 2025)  # event study: pre-reform base, notebook 19 window, latest five years
 NAMES07 = {"FIN": "Finlandia", "AUT": "Austria", "FRA": "Francia", "LUX": "Lussemburgo", "GRC": "Grecia", "POL": "Polonia", "DEU": "Germania", "ESP": "Spagna", "IRL": "Irlanda", "PRT": "Portogallo", "SVN": "Slovenia", "BGR": "Bulgaria", "SVK": "Slovacchia",
@@ -1027,6 +1109,8 @@ if __name__ == "__main__":
     if not only or "06" in only:
         d06 = data06()
         fig06_employment(d06); fig06_gap(d06); fig06_indicators(d06); fig06_paygap(d06); cover06(d06)
+        if LANG == "it":
+            social06(d06)
     if not only or "07" in only:
         d07 = data07()
         fig07_spending(d07); fig07_per_head(d07); fig07_employment(d07); fig07_reform(d07); fig07_projections(d07); cover07(d07)
