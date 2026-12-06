@@ -46,13 +46,22 @@ def person(cx: float, cy: float, s: float, color: str | None) -> str:
     return f'<circle cx="{head[0]:.1f}" cy="{head[1]:.1f}" r="{head[2]:.1f}" {paint}/><path d="{body}" {paint}/>'
 
 
-def people_grid(x0: float, y0: float, s: float, runs: list[tuple[int, str]], total: int = 100, cols: int = 10) -> str:
-    """`total` figures filled bottom-up, row by row from the left, like a rising level; `runs` are consecutive (count, color) blocks, the rest is empty."""
+def coin(cx: float, cy: float, s: float, color: str | None) -> str:
+    """A coin with the euro sign in a cell of size `s`, for money out of 100; `color=None` draws an empty outline."""
+    r = s * 0.40
+    if color is None:
+        return f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.1f}" fill="none" stroke="{FAINT}" stroke-width="{s * 0.05:.1f}"/>' + text(cx, cy + s * 0.17, "€", s * 0.46, FAINT, 700)
+    return f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.1f}" fill="{color}"/>' + text(cx, cy + s * 0.17, "€", s * 0.46, BG, 700)
+
+
+def people_grid(x0: float, y0: float, s: float, runs: list[tuple[int, str]], total: int = 100, cols: int = 10, shape=person) -> str:
+    """`total` figures filled bottom-up, row by row from the left, like a rising level; `runs` are consecutive (count, color) blocks, the rest is empty.
+    `shape(cx, cy, s, color)` draws one unit: `person` by default, `coin` for euro."""
     if sum(k for k, _ in runs) > total or any(k < 0 for k, _ in runs):
         raise ValueError(f"runs {runs} do not fit in {total}")
     colors = [c for k, c in runs for _ in range(k)] + [None] * (total - sum(k for k, _ in runs))
     rows = -(-total // cols)
-    return "".join(person(x0 + (i % cols) * s + s / 2, y0 + (rows - 1 - i // cols) * s + s / 2, s, c) for i, c in enumerate(colors))
+    return "".join(shape(x0 + (i % cols) * s + s / 2, y0 + (rows - 1 - i // cols) * s + s / 2, s, c) for i, c in enumerate(colors))
 
 
 def level(x0: float, y0: float, s: float, k: int, color: str, total: int = 100, cols: int = 10, ext_l: float = 10, ext_r: float = 10) -> tuple[str, float, float]:

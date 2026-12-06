@@ -27,6 +27,7 @@ Un articolo per risultato; i numeri citati si ricalcolano con il codice di quest
 | Cesena edition | [I redditi crescono. E gli stipendi?](https://danielebellavista.substack.com/p/i-redditi-crescono-e-gli-stipendi) | `studies/cesena/notebooks/` |
 | Significant Figures (Cesena) | [Incomes are rising. What about wages?](https://danielebellavista.substack.com/p/cesena-incomes-are-rising-what-about) | `studies/cesena/notebooks/` |
 | Cesena edition | [Perché Cesena cresce meno dei comuni vicini](https://danielebellavista.substack.com/p/perche-cesena-cresce-meno-dei-comuni) | `studies/cesena/notebooks/04_income_demography.ipynb` |
+| Cesena edition | [Quanto spende Cesena, contando anche l'Unione](https://danielebellavista.substack.com/p/quanto-spende-cesena-contando-anche) | `studies/cesena/notebooks/01_fiscal_policy.ipynb` |
 
 ## Cosa c'è
 | cartella | contenuto |

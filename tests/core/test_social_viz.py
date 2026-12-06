@@ -20,6 +20,12 @@ def test_people_grid_counts_runs_and_empty():
     assert counts == {S.BLUE: 59, S.ORANGE: 17, "none": 24}
 
 
+def test_coin_grid_counts_runs_and_empty():
+    counts = _fills(S.people_grid(0, 0, 10, [(93, S.BLUE), (7, S.ORANGE)], shape=S.coin))
+    assert counts == {S.BLUE: 93, S.ORANGE: 7}
+    assert _fills(S.people_grid(0, 0, 10, [(90, S.BLUE)], shape=S.coin)) == {S.BLUE: 90, "none": 10}
+
+
 def test_people_grid_rejects_overflow():
     with pytest.raises(ValueError):
         S.people_grid(0, 0, 10, [(80, S.BLUE), (30, S.ORANGE)])
