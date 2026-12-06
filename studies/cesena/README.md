@@ -2,6 +2,7 @@
 
 > **Reviewed 2026-10-30.** Findings were rewritten.
 
+- **Published posts:** see [`posts.md`](posts.md) (Italian and English links).
 - **Question:** How has the Municipality of Cesena (`040007`, Cadastral `C573`, NUTS3 `ITH58`) allocated its fiscal and cohesion resources since 2008 compared with peer municipalities in Emilia-Romagna, how did its productive structure evolve (`2012–2024`), and which socio-economic and demographic outcomes converged or lagged across administrative cycles?
 - **Scope:**
   - **Geography:** Cesena (`040007`) compared against **6 Core Romagna & Mid-Sized Peers** (Forlì `040012`, Rimini `099014`, Ravenna `039014`, Imola `037032`, Carpi `036005`, Reggio nell'Emilia `035033`) and **6 Extended Emilia-Romagna Peers** (Faenza `039010`, Ferrara `038008`, Modena `036023`, Parma `034027`, Piacenza `033032`, Bologna `037006`), registered in `src/cifresignificative/core/geo.py` (`N = 13` municipalities). Benchmark medians (`peer_median_ex_cesena`) strictly exclude Cesena.
