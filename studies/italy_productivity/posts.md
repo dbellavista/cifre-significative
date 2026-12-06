@@ -8,5 +8,8 @@ Posts of the Substack series *Cifre Significative* (Italian) and *Significant Fi
 | 01 | Un problema di produttività dentro ogni settore | [**31 Oct 2026**](https://danielebellavista.substack.com/p/un-problema-di-produttivita-dentro) | [21 Nov 2026](https://danielebellavista.substack.com/p/a-productivity-problem-within-every) |
 | 02 | Le piccole imprese pesano, ma non spiegano la frenata | [**7 Nov 2026**](https://danielebellavista.substack.com/p/le-piccole-imprese-pesano-ma-non) | [28 Nov 2026](https://danielebellavista.substack.com/p/small-firms-matter-but-do-not-explain) |
 | 03 | La regolamentazione dei mercati: nessuna conferma dai dati | [**14 Nov 2026**](https://danielebellavista.substack.com/p/la-regolamentazione-dei-mercati-nessuna) | [5 Dec 2026](https://danielebellavista.substack.com/p/market-regulation-the-data-do-not) |
+| 04 | Compensi reali sotto il 2005, produttività ferma | [**21 Nov 2026**](https://danielebellavista.substack.com/p/compensi-reali-sotto-il-2005-produttivita) | not yet |
+| 05 | Il colpo dell'inflazione sui salari contrattuali | [**28 Nov 2026**](https://danielebellavista.substack.com/p/il-colpo-dellinflazione-sui-salari) | not yet |
+| 06 | Il divario occupazionale è un divario femminile | [**5 Dec 2026**](https://danielebellavista.substack.com/p/il-divario-occupazionale-e-un-divario) | not yet |
 
 Update this table whenever a post (or its English edition) goes out.
