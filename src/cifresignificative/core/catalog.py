@@ -318,6 +318,28 @@ EUROSTAT_SELFEMP: list[Indicator] = [
               "at-risk-of-poverty rate (60% of median) by most frequent activity status in the previous year; NSAL = employed persons except employees, i.e. self-employed and family workers", keep=("wstatus",)),
 ]
 
+# Pension beneficiaries, spending by type and means-testing, net vs gross, financing, accrued entitlements (ESSPROS, national accounts) -> data/processed/pensions_esspros.parquet.
+# Kept out of the annual panel like the income tables, so the national correlation screens do not change; used by the pension posts 07-07.2
+EUROSTAT_PENSIONS: list[Indicator] = [
+    Indicator("pension_beneficiaries", "pensions", "spr_pns_ben", {"spdepb": "TOTAL", "spdepm": "TOTAL", "spscheme": "TOTAL", "sex": "T", "unit": "PER"}, "persons receiving at least one pension, counted once, 2006+"),
+    Indicator("pension_beneficiaries_female", "pensions", "spr_pns_ben", {"spdepb": "TOTAL", "spdepm": "TOTAL", "spscheme": "TOTAL", "sex": "F", "unit": "PER"}, "women receiving at least one pension, 2006+"),
+    Indicator("pension_spend_esspros_pct_gdp", "pensions", "spr_exp_pens", {"spdepb": "TOTAL", "spdepm": "TOTAL", "unit": "PC_GDP"}, "ESSPROS pensions, all types (old age, early, disability, survivors), gross, 2000+"),
+    Indicator("pension_spend_means_tested_pct_gdp", "pensions", "spr_exp_pens", {"spdepb": "TOTAL", "spdepm": "MT", "unit": "PC_GDP"}, "means-tested part; national classification differs (Italian minimum top-ups may count as non means-tested): check metadata"),
+    Indicator("pension_spend_survivors_pct_gdp", "pensions", "spr_exp_pens", {"spdepb": "SRV", "spdepm": "TOTAL", "unit": "PC_GDP"}, "survivors' pensions, gross"),
+    Indicator("old_age_net_pct_gross", "pensions", "spr_net_func", {"spfunc": "OLD", "spdeps": "SPR", "indic_sp": "NSP_PC_GSP"}, "net of taxes and contributions on benefits, % of gross, 2007+"),
+    Indicator("survivors_net_pct_gross", "pensions", "spr_net_func", {"spfunc": "SRV", "spdeps": "SPR", "indic_sp": "NSP_PC_GSP"}, "net of taxes and contributions on benefits, % of gross, 2007+"),
+    Indicator("sp_receipts_gov_pct", "pensions", "spr_rec_sumt", {"sptype": "GOV_GEN", "unit": "PC_REC"}, "general government contributions, % of all social protection receipts (all functions, not pensions only)"),
+    Indicator("pension_beneficiaries_by_type", "pensions", "spr_pns_ben", {"spdepm": "TOTAL", "spscheme": "TOTAL", "unit": "PER", "sex": ["T", "M", "F"]},
+              "persons by pension type (OLD_TOT = old age incl. anticipated and partial, OLD_SRV = old age or survivors, DIS_TOT, SRV); a person with two types counts in each, once in TOTAL", keep=("spdepb", "sex")),
+    Indicator("pension_spend_by_type_meur", "pensions", "spr_exp_pens", {"spdepm": ["TOTAL", "MT"], "unit": "MIO_EUR"},
+              "spending by pension type and means-testing, EUR million (old age = OLD + AOLD + PART); with `pension_beneficiaries_by_type` gives spending per beneficiary", keep=("spdepb", "spdepm")),
+    Indicator("lfs_status_55plus_ths", "pensions", "lfsa_pganws", {"unit": "THS_PER", "citizen": "TOTAL", "sex": ["T", "M", "F"], "wstatus": ["POP", "EMP", "UNE", "INAC"],
+              "age": ["Y55-59", "Y60-64", "Y65-69", "Y70-74", "Y_GE75", "Y55-64", "Y_GE65"]},
+              "population in private households by labour status, thousands, ages 55+ (LFS; retirement is not a status here: see the 2023 ad hoc module); breaks in 2021 (new regulation)", keep=("age", "wstatus", "sex")),
+    Indicator("funded_pension_entitlements_pct_gdp", "pensions", "nasa_10_pens1", {"unit": "PC_GDP", "penscheme": "S1PF", "na_item": "F63_LE"}, "private/funded schemes (second and third pillar), closing stock; supplementary table every 3 years (2015, 2018, 2021), a few countries yearly"),
+    Indicator("unfunded_pension_entitlements_pct_gdp", "pensions", "nasa_10_pens1", {"unit": "PC_GDP", "penscheme": "S13PU", "na_item": "F63_LE"}, "unfunded (pay-as-you-go) government schemes, accrued-to-date, closing stock; same years as funded"),
+]
+
 # Migration by citizenship and age -> data/processed/migration.parquet (derived per-capita rates go into the panel)
 _MIG_AGES = ["TOTAL", "Y20-24", "Y25-29", "Y30-34", "Y35-39"]
 EUROSTAT_MIGRATION: list[Indicator] = [

@@ -113,3 +113,9 @@ EN.update({  # post 03: regulation; ranks are #N in English (1 = most restrictiv
     "Italia (#13 su 27)": "Italy (#13 of 27)", "Mediana altri 26 UE": "Median of other 26 EU",
 })
 EN.update({f"{it} (#1 su 2)": f"{en} (#1 of 2)" for it, en in [("Elettricità e gas", "Electricity and gas"), ("Commercio al dettaglio", "Retail trade"), ("Trasporto terrestre", "Land transport"), ("Telecomunicazioni", "Telecommunications"), ("Servizi legali e contabili", "Legal and accounting"), ("Architettura e ingegneria", "Architecture and engineering"), ("Trasporto per vie d'acqua", "Water transport")]})
+EN.update({  # post 04: real pay and productivity
+    "Compenso reale per dipendente": "Real compensation per employee", "Indice, 2005 = 100": "Index, 2005 = 100",
+    "Produttività per ora": "Productivity per hour worked", "Produttività per occupato": "Productivity per person employed",
+    "Variazione 2005-2025 (%)": "Change 2005-2025 (%)",
+    "Compensi reali sotto\nil 2005": "Real pay still\nbelow 2005", "Compenso per dipendente tolta\nl'inflazione, 2005 - 2025": "Pay per employee after inflation,\n2005 - 2025",
+})

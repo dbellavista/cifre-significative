@@ -19,12 +19,14 @@ A person's own browser session can stand in for step 4: ask them to open the pag
 ## Status per source
 | source | route used |
 |---|---|
-| Eurostat, World Bank, IMF, AMECO, OECD SDMX | 1 |
+| Eurostat, World Bank, IMF, AMECO, OECD SDMX | 1 (OECD: filter with the SDMX key, not with `c[...]`, which the server ignores) |
 | EC VAT gap Excel | 2 (URL on the Commission site) |
 | PISA 2022 | 2 (StatLink found in a web.archive.org copy of the annex page) |
 | Procurement indicators (Single Market Scoreboard) | 3 (Power BI responses) |
 | PIAAC 2023 | route 4 variant: the endpoint is behind a Cloudflare challenge that a script cannot pass, so a person saved the page's network requests (HAR) from their own browser; only the data response body was read (`scripts/import_piaac.py`) |
 | MEF IRPEF return statistics | route 2: public GET export links, found by crawling the portal's paginated listing (`sources/mef_portal.py`, `scripts/fetch_mef_irpef.py`), one request per second, CC BY 3.0 IT |
+| INPS pension observatories (Casellario, pensions in force, flows) | route 2 variant: the navigable tables read a public JSON API (`api/getDatiOsservatorio/`, POST, compact JSON body), which answers a script; one request every 3 s; cuts with small cells are refused by INPS (`sources/inps_pensioni.py`) |
+| INPS GIAS (Rendiconto generale, Allegato 24) | route 1: PDFs on www.inps.it downloaded by script, parsed with pypdf (`sources/inps_gias.py`); totals checked against the report text |
 | Daily 10-year yields (Italy, Germany, Spain, France, Portugal, Greece) | manual export from Investing.com (no free API serves country-level daily yields: the ECB Data Portal has only euro-area curves, FRED is monthly, Stooq blocks scripts); files in `data/external/source/daily_yields/`, loader `sources/daily_yields.py` |
 | Italian rating changes | Moody's and Fitch from the agencies' own rating-history pages (saved by hand as rendered HTML on 2026-10-15), DBRS from its site API (`/api/issuer/documents` and `/api/document/rating-view`, with a browser session cookie), all parsed to `data/external/source/rating_history/`; S&P from its Italy entity page (table "Related Credit News and Research", two pages saved by hand); `data/external/rating_actions.csv` with an evidence label per row; four dates (2017-2018) from the Treasury public-debt reports read with `pdftotext -layout` |
 | ECB Securities Holdings Statistics | route 1 with a twist: dataflow `SHS` is blocked by the ECB firewall (HTTP 400 on data queries), the sector-level `SHSS` answers to a full 18-position key (`sources/ecb_shss.py`) |

@@ -4,7 +4,7 @@ Figures are drawn for a phone screen (narrow, large text, few labels); see apply
 
 Usage: uv run python scripts/publication_figures.py [00 ...]   -> figures/NN_name.png; the numbers quoted in
 the post are printed so they can be re-checked against the notebooks before publishing.
-Add --lang en for published posts 00-03; --out PATH overrides the figure directory.
+Add --lang en for published posts 00-04; --out PATH overrides the figure directory.
 """
 import argparse
 import textwrap
@@ -30,6 +30,7 @@ from cifresignificative.core.viz.style import (
 )
 from cifresignificative.core.viz.translation import translate_figure
 from cifresignificative.studies.italy_productivity.analysis import industry_panel
+from cifresignificative.studies.italy_productivity.analysis import pensions as PEN
 from cifresignificative.studies.italy_productivity.analysis import regulation as RGL
 from cifresignificative.studies.italy_productivity.analysis import size_class as SC
 from cifresignificative.studies.italy_productivity.analysis import size_growth as SG
@@ -1067,10 +1068,148 @@ def fig07_projections(d: dict) -> None:
     ax.set(ylim=(0, 20), ylabel="% del PIL"); ax.set_title("Spesa pubblica per pensioni prevista\n(lorda, scenario di base)", fontsize=12.5); fig.tight_layout(); save(fig, "07_proiezioni")
 
 
+def fig07_pensioners(d: dict) -> None:
+    """ESSPROS old-age pensioners per person aged 65+ (x) against old-age spending per pensioner in % of GDP per head (y), Y07 (notebook 44); plus the checks the post quotes."""
+    es = PEN.load_esspros(); f = PEN.old_age_factors(es, d["panel"], Y07); f0 = PEN.old_age_factors(es, d["panel"], 2006)
+    cov, per, spend = PEN.vs_others(f.coverage), PEN.vs_others(f.per_benef_pct_gdppc), PEN.vs_others(f.spend_pct_gdp)
+    print(f"07 pensioners {Y07}: ESSPROS old age {spend}; coverage {cov}; per pensioner {per}; Spain {f.loc['ESP', 'per_benef_pct_gdppc']:.1f}")
+    print(f"07 pensioners 2006: coverage {PEN.vs_others(f0.coverage)}; per pensioner {PEN.vs_others(f0.per_benef_pct_gdppc)}")
+    both = f.index.intersection(f0.index); gp = (f.per_benef_eur / f0.per_benef_eur - 1)[both] * 100; gy = ((f.gdp_meur / f.population) / (f0.gdp_meur / f0.population) - 1)[both] * 100
+    print(f"07 growth 2006-{Y07} (nominal EUR): per pensioner {PEN.vs_others(gp)}; GDP per head {PEN.vs_others(gy)}")
+    ng = PEN.net_gross(es).reindex(columns=EU27_ISO3); g23 = PEN.old_age_factors(es, d["panel"], 2023); net = g23.spend_pct_gdp * ng.loc[2023].reindex(g23.index) / 100
+    print(f"07 net 2023: kept {PEN.vs_others(ng.loc[2023])}; gross {PEN.vs_others(g23.spend_pct_gdp)}; net {PEN.vs_others(net)}; top {net.sort_values(ascending=False).round(2).head(4).to_dict()}")
+    fig, ax = plt.subplots(figsize=(5.4, 4.6)); o = [c for c in f.index if c != ITALY]
+    ax.axvline(cov["median"], color=EU_C, lw=1.2, ls="--"); ax.axhline(per["median"], color=EU_C, lw=1.2, ls="--")
+    ax.scatter(f.loc[o, "coverage"], f.loc[o, "per_benef_pct_gdppc"], s=46, color=PEER_C, edgecolor=SURFACE, zorder=3)
+    ax.scatter([cov["italy"]], [per["italy"]], s=120, color=ITALY_C, edgecolor=SURFACE, zorder=4)
+    ax.annotate("Italia", (cov["italy"], per["italy"]), xytext=(8, 2), textcoords="offset points", fontsize=12, fontweight="bold", color=ITALY_C)
+    for c, (dx, dy) in {"ESP": (6, 2), "GRC": (6, -12), "AUT": (6, 2), "LUX": (-10, 8), "SVK": (6, 2), "IRL": (6, -4)}.items():
+        ax.annotate(NAMES07[c], (f.loc[c, "coverage"], f.loc[c, "per_benef_pct_gdppc"]), xytext=(dx, dy), textcoords="offset points", fontsize=10, color=INK2)
+    ax.annotate("mediane degli altri 26", (f.coverage.min(), per["median"]), xytext=(0, 4), textcoords="offset points", fontsize=10, color=EU_C)
+    ax.set(xlabel=f"Pensionati di vecchiaia per ogni persona\ncon 65 anni e più, {Y07}", ylabel="Spesa per pensionato,\n% del PIL per abitante"); ax.set_title("Meno pensionati per anziano,\nma più spesa per ogni pensionato", fontsize=12.5)
+    fig.tight_layout(); save(fig, "07_pensionati")
+
+
+def fig07_ratios(d: dict) -> None:
+    """Pensions against wages, Italy and the median of the others: Ageing Report 2024 benefit ratio in 2022 and 2070, OECD net replacement rate for an average earner entering at 22."""
+    ar = pd.read_parquet(PROCESSED / "ageing_report.parquet"); br = ar[ar.variable == "Benefit ratio (total public pensions, gross)"].pivot_table(index="year", columns="iso3", values="value")
+    br = br[[c for c in EU27_ISO3 if c in br.columns]]
+    oe = pd.read_parquet(PROCESSED / "pensions_oecd_2024.parquet"); oe = oe[(oe.flow == "pag") & (oe.MEASURE == "NPRR100") & oe.SEX.isin(["M", "_Z"]) & oe.REF_AREA.isin(EU27_ISO3)]
+    nrr = oe.drop_duplicates("REF_AREA").set_index("REF_AREA").OBS_VALUE
+    rows = [("Pensione media\nsul salario medio, 2022", br.loc[2022]), ("La stessa misura\nprevista nel 2070", br.loc[2070]), ("Pensione futura sull'ultimo\nstipendio, al netto (OCSE)", nrr)]
+    vals = [(lab, s[ITALY], s.drop(ITALY).median(), s.notna().sum()) for lab, s in rows]
+    print("07 ratios:", [(lab.replace("\n", " "), round(it, 1), round(md, 1), n) for lab, it, md, n in vals])
+    fig, ax = plt.subplots(figsize=(5.4, 3.9)); y = np.arange(len(vals))[::-1]
+    for yy, (lab, it, md, _) in zip(y, vals):
+        ax.plot([md, it], [yy, yy], color="#c9ced6", lw=3, zorder=1)
+        ax.scatter([md], [yy], s=110, color=EU_C, edgecolor=SURFACE, zorder=3); ax.scatter([it], [yy], s=130, color=ITALY_C, edgecolor=SURFACE, zorder=4)
+        ax.annotate(f"{it:.0f}", (it, yy), xytext=(10, 0), textcoords="offset points", ha="left", va="center", fontsize=12, fontweight="bold", color=ITALY_C)
+        ax.annotate(f"{md:.0f}", (md, yy), xytext=(-10, 0), textcoords="offset points", ha="right", va="center", fontsize=12, fontweight="bold", color=EU_C)
+    ax.annotate("Italia", (vals[0][1], y[0]), xytext=(0, -24), textcoords="offset points", ha="center", fontsize=11, fontweight="bold", color=ITALY_C)
+    ax.annotate("Mediana\ndegli altri", (vals[0][2], y[0]), xytext=(0, -34), textcoords="offset points", ha="center", fontsize=11, fontweight="bold", color=EU_C)
+    ax.set_yticks(y, [v[0] for v in vals], fontsize=10.5); ax.set(xlim=(20, 95), ylim=(-0.6, len(vals) - 0.4)); ax.set_xlabel("% del salario"); ax.grid(axis="y", visible=False)
+    ax.set_title("Pensioni di oggi molto sopra la mediana,\nquelle future poco sopra", fontsize=12.5); fig.tight_layout(); save(fig, "07_rapporti")
+
+
+def checks07_casellario() -> None:
+    """INPS Casellario, 31 December 2025: pensioners and benefits, by sex, amount class and area (notebook 44)."""
+    cas = pd.read_parquet(PROCESSED / "inps_pensioni.parquet"); y = cas[cas.year == 2025]
+    nb, npr = y.loc[y.table == "benef_tipo_sesso", "count"].sum(), y.loc[y.table == "prest_tipo_sesso", "count"].sum()
+    bs = y[y.table == "benef_tipo_sesso"].groupby("sesso")[["count", "amount_meur"]].sum()
+    print(f"07 Casellario 2025: pensioners {nb:,.0f}, benefits {npr:,.0f}, {npr / nb:.2f} per pensioner; mean {y.loc[y.table == 'benef_tipo_sesso', 'amount_meur'].sum() * 1e6 / nb:,.0f} EUR; by sex {(bs.amount_meur * 1e6 / bs['count']).round(0).to_dict()}, women {bs.loc['Femmine', 'count'] / nb:.1%} of pensioners")
+    S = PEN.casellario_amount_shares(cas[cas.table == "benef_importo"], 2025); A = PEN.casellario_amount_shares(cas[cas.table == "benef_area_importo_sesso"], 2025, by="zona")
+    print("07 below 1000 EUR a month:", {k: round(PEN.share_below(S[k], 1000), 1) for k in S}, {k: round(PEN.share_below(A[k], 1000), 1) for k in A if k != "Estero"}, "| below 1500:", {k: round(PEN.share_below(S[k], 1500), 1) for k in S})
+
+
 def cover07(d: dict) -> None:
     """Share/preview image 1200x630: old-age plus survivors' spending in % of GDP, Italy against the median of the other 26."""
     t = (d["old"] + d["surv"]).loc[Y07]; it, md, _, _ = _vs06(t); print(f"07 cover: {it:.1f} vs {md:.2f} ({Y07})")
     _cover("07", "Pensioni: non solo l'età", f"Spesa per pensioni di vecchiaia e reversibilità, % del PIL, {Y07}", [("Italia", it, ITALY_C), ("Mediana degli altri 26", md, EU_C)], lambda v: f"{_r1(v)}%", it)
+
+def social07(d: dict) -> None:
+    """Instagram carousel 4:5 (1080x1350) in social/07_pensioni/: 100 euro of GDP as coins, then one finding per slide; values from the same data as the figures."""
+    from cifresignificative.core.viz import social as S
+    out = OUT.parent / "social" / "07_pensioni"; W, H = S.FEED; slides = []
+    lab_r = lambda lx, y, num, col, l1, l2: S.text(lx, y, num, 92, col, 800, "start") + S.text(lx, y + 40, l1, 32, col, 700, "start") + S.text(lx, y + 72, l2, 26, S.DIM, anchor="start")
+
+    # 1 cover: of 100 euro of GDP, how many go to old-age and survivors' pensions (Italy 16, median of the other 26 10)
+    t = (d["old"] + d["surv"]).loc[Y07]; t_it, t_md, t_rk, t_n = _vs06(t); IT, MD = round(t_it), round(t_md); assert t_rk == 1 and abs((t_it - t_md) - (IT - MD)) < 0.6, (t_it, t_md)
+    s = 60; gx, gy = 70, 300; gw = 10 * s; lx = gx + gw + 40
+    pi, yi, _ = S.level(gx, gy, s, IT, S.BLUE, ext_r=30); pm, _, ym = S.level(gx, gy, s, MD, S.ORANGE, ext_r=30)
+    b = S.text(W / 2, 140, "Quanto va in pensioni?", 76, weight=800) + S.lines(W / 2, 208, ["Su 100 euro di PIL, spesa pubblica per", f"vecchiaia e reversibilità, {Y07}"], 34, 44, color=S.DIM)
+    b += S.people_grid(gx, gy, s, [(IT, S.BLUE)], shape=S.coin) + pm + pi
+    b += lab_r(lx, yi - 100, f"{IT}", S.BLUE, "Italia", f"prima su {t_n}") + lab_r(lx, ym + 92, f"{MD}", S.ORANGE, "Altri paesi UE", "valore mediano")
+    b += S.text(W / 2, gy + gw + 200, f"In Italia {IT - MD} euro in più ogni 100", 46, weight=700) + S.text(W - 70, H - 110, "Scorri →", 26, S.DIM, 600, "end")
+    print(f"07 social: old age + survivors {Y07} Italy {t_it:.1f} -> {IT}/100, median {t_md:.2f} -> {MD}/100, rank {t_rk}/{t_n}")
+    slides.append(b + S.footer(W, H - 110, f"Eurostat, spesa pubblica per funzione, {Y07} · elaborazione propria"))
+
+    # 2 not only age: the gap on old age alone, split into more elderly and more spending per elderly person
+    o = d["old"].loc[Y07]; sh = d["share65"].loc[Y07]; per = o / sh * 100; md_o, md_p = o.drop(ITALY).median(), per.drop(ITALY).median()
+    as_md = round(md_p * sh[ITALY] / 100, 1); gap = o[ITALY] - md_o; g_age, g_per = as_md - md_o, o[ITALY] - as_md  # the post rounds the counterfactual first (11.2), so 1.6 + 2.7 = 4.3
+    b = S.lines(W / 2, 150, ["Non solo perché", "siamo anziani"], 68, 80, weight=800) + S.lines(W / 2, 300, ["Spesa per la vecchiaia, % del PIL,", f"Italia contro il paese mediano, {Y07}"], 34, 44, color=S.DIM)
+    b += S.text(W / 2, 470, f"{_r1(o[ITALY])} contro {_r1(md_o)}", 64, weight=800) + S.text(W / 2, 530, f"{_r1(gap)} punti di distanza", 38, S.DIM, 600)
+    x0, wbar = 120, 840; wa = wbar * g_age / gap
+    b += f'<rect x="{x0}" y="600" width="{wa:.1f}" height="90" fill="{S.ORANGE}"/><rect x="{x0 + wa + 6:.1f}" y="600" width="{wbar - wa - 6:.1f}" height="90" fill="{S.BLUE}"/>'
+    b += S.text(x0, 800, _r1(g_age), 92, S.ORANGE, 800, "start") + S.lines(x0, 850, ["perché abbiamo", "più anziani"], 32, 42, color=S.ORANGE, weight=700, anchor="start")
+    b += S.text(x0 + wbar, 800, _r1(g_per), 92, S.BLUE, 800, "end") + S.lines(x0 + wbar, 850, ["perché spendiamo di più", "per ogni anziano"], 32, 42, color=S.BLUE, weight=700, anchor="end")
+    b += S.lines(W / 2, 1040, ["Abbiamo più anziani di tutti, ma l'età", "pesa per meno della metà della distanza"], 36, 50, weight=600)
+    print(f"07 social: old age Italy {o[ITALY]} median {md_o:.2f}, gap {gap:.2f} = age {g_age:.2f} + spending per person 65+ {g_per:.2f}")
+    slides.append(b + S.footer(W, H - 110, f"Eurostat e Banca Mondiale, {Y07} · elaborazione propria"))
+
+    # 3 fewer pensioners per elderly person, much more spending per pensioner (ESSPROS, old-age pensions only)
+    es = PEN.load_esspros(); f = PEN.old_age_factors(es, d["panel"], Y07); cov, pb = PEN.vs_others(f.coverage), PEN.vs_others(f.per_benef_pct_gdppc)
+    b = S.lines(W / 2, 150, ["Meno pensionati,", "più spesa per ciascuno"], 68, 80, weight=800) + S.text(W / 2, 300, f"Pensioni di vecchiaia, {Y07}", 34, S.DIM)
+    rows3 = [(440, "Pensionati per ogni persona con 65+ anni", cov, 1.5, lambda v: f"{v:.2f}", f"{cov['rank']}ª su {cov['n']}"),
+             (800, "Spesa per pensionato, % del PIL per abitante", pb, 80, lambda v: f"{_r1(v)}%", f"{pb['rank']}ª su {pb['n']}")]
+    for y0, lab, v, top, fmt, rk in rows3:
+        X = lambda x, top=top: 120 + 840 * x / top; it, md = v["italy"], v["median"]; ty = y0 + 170
+        b += S.text(120, y0, lab, 34, weight=700, anchor="start") + S.text(120, y0 + 46, f"Italia {rk}", 28, S.DIM, anchor="start")
+        b += f'<rect x="120" y="{ty - 6}" width="840" height="12" rx="6" fill="{S.FAINT}"/><rect x="{min(X(it), X(md)):.1f}" y="{ty - 6}" width="{abs(X(md) - X(it)):.1f}" height="12" fill="{S.FG}"/>'
+        b += f'<circle cx="{X(it):.1f}" cy="{ty}" r="20" fill="{S.BLUE}"/><circle cx="{X(md):.1f}" cy="{ty}" r="20" fill="{S.ORANGE}"/>'
+        lo_it = it < md; a_it, a_md = ("end", "start") if lo_it else ("start", "end"); d_it, d_md = (-12, 12) if lo_it else (12, -12)
+        b += S.text(X(it) + d_it, ty - 42, fmt(it), 44, S.BLUE, 800, a_it) + S.text(X(md) + d_md, ty - 42, fmt(md), 44, S.ORANGE, 800, a_md)
+        b += S.text(X(it) + d_it, ty + 62, "Italia", 28, S.BLUE, 700, a_it) + S.text(X(md) + d_md, ty + 62, "Mediana altri 26", 28, S.ORANGE, 700, a_md)
+    print(f"07 social: coverage {cov}; per pensioner {pb}")
+    slides.append(b + S.footer(W, H - 110, f"Eurostat, ESSPROS, e Banca Mondiale, {Y07} · elaborazione propria"))
+
+    # 4 how much is left after taxes and contributions: 100 euro of gross old-age benefits, 2023
+    ng = PEN.net_gross(es).reindex(columns=EU27_ISO3); yn = int(ng[ITALY].dropna().index.max()); n_it, n_md, _, n_n = _vs06(ng.loc[yn]); n_rk = int(ng.loc[yn].dropna().rank()[ITALY])
+    NI, NM = round(n_it), round(n_md); assert yn == 2023 and abs((100 - n_it) - (100 - NI)) < 0.6 and abs((100 - n_md) - (100 - NM)) < 0.6, (n_it, n_md)
+    s = 54; gx, gy = 70, 400; lx = gx + 10 * s + 40
+    pi, _, yb = S.level(gx, gy, s, NI, S.BLUE, ext_r=30); pm, yo, _ = S.level(gx, gy, s, NM, S.ORANGE, ext_r=30)
+    b = S.text(W / 2, 140, "Quanto torna allo Stato?", 72, weight=800) + S.lines(W / 2, 208, ["Su 100 euro lordi di prestazioni per la", f"vecchiaia, quanti restano dopo tasse e contributi ({yn})"], 32, 42, color=S.DIM)
+    b += S.people_grid(gx, gy, s, [(NI, S.BLUE)], shape=S.coin) + pm + pi
+    b += lab_r(lx, yo - 120, f"{NM}", S.ORANGE, "Altri paesi UE", "valore mediano") + lab_r(lx, yb + 92, f"{NI}", S.BLUE, "Italia", f"{n_rk}ª più bassa su {n_n}")
+    b += S.lines(W / 2, gy + 10 * s + 100, [f"Tasse e contributi riprendono {100 - NI} euro", f"su 100, contro {100 - NM} nel paese mediano"], 40, 52, weight=700)
+    print(f"07 social: net/gross {yn} Italy {n_it:.2f} -> {NI}/100, median {n_md:.2f} -> {NM}/100, {n_rk}th lowest of {n_n}")
+    slides.append(b + S.footer(W, H - 110, f"Eurostat, ESSPROS, {yn} · elaborazione propria"))
+
+    # 5 projections: Italy rises to the mid-2030s, then falls; the median rises slowly
+    ar = d["ar"].loc[2022:2070]; it, md = ar[ITALY], ar.drop(columns=ITALY).median(axis=1); x0, x1, y0, y1, top = 110, 830, 1040, 420, 20; yrs = list(ar.index)
+    P = lambda yv, v: (x0 + (x1 - x0) * (yv - yrs[0]) / (yrs[-1] - yrs[0]), y0 - (y0 - y1) * v / top)
+    path = lambda ser: "M" + " L".join(f"{P(k, v)[0]:.1f},{P(k, v)[1]:.1f}" for k, v in ser.items())
+    b = S.lines(W / 2, 150, ["Cresce fino al 2036,", "poi scende"], 68, 80, weight=800) + S.lines(W / 2, 300, ["Spesa pubblica per pensioni prevista,", "% del PIL, scenario di base"], 34, 44, color=S.DIM)
+    b += f'<line x1="{x0}" y1="{y0}" x2="{x1}" y2="{y0}" stroke="{S.FAINT}" stroke-width="2"/>'
+    b += f'<path d="{path(md)}" fill="none" stroke="{S.ORANGE}" stroke-width="6" stroke-linejoin="round"/><path d="{path(it)}" fill="none" stroke="{S.BLUE}" stroke-width="8" stroke-linejoin="round"/>'
+    for ser, col, lab in [(it, S.BLUE, "Italia"), (md, S.ORANGE, "Mediana")]:
+        (ax_, ay), (bx, by) = P(yrs[0], ser.iloc[0]), P(yrs[-1], ser.iloc[-1])
+        b += f'<circle cx="{ax_:.1f}" cy="{ay:.1f}" r="9" fill="{col}"/><circle cx="{bx:.1f}" cy="{by:.1f}" r="12" fill="{col}"/>'
+        b += S.text(ax_, ay + (-34 if col == S.BLUE else 50), _r1(ser.iloc[0]), 40, col, 800, "start") + S.text(bx + 24, by + 14, _r1(ser.iloc[-1]), 52, col, 800, "start") + S.text(bx + 24, by + 52, lab, 26, col, 700, "start")
+    px, py = P(it.idxmax(), it.max()); b += f'<circle cx="{px:.1f}" cy="{py:.1f}" r="12" fill="{S.BLUE}"/>' + S.text(px, py - 30, f"{_r1(it.max())} nel {it.idxmax()}", 40, S.BLUE, 800)
+    b += S.text(x0, y0 + 50, str(yrs[0]), 28, S.MUTED, anchor="start") + S.text(x1, y0 + 50, str(yrs[-1]), 28, S.MUTED, anchor="end")
+    b += S.lines(W / 2, 1150, ["Sono proiezioni, non previsioni"], 32, 44, color=S.DIM, weight=600)
+    print(f"07 social: projections Italy {it.iloc[0]:.1f} peak {it.max():.2f} in {it.idxmax()} -> {it.iloc[-1]:.1f}; median {md.iloc[0]:.1f} -> {md.iloc[-1]:.1f} (n={ar.shape[1]})")
+    slides.append(b + S.footer(W, H - 110, f"Commissione europea, Ageing Report 2024, {yrs[0]}-{yrs[-1]}, altri {ar.shape[1] - 1} paesi · elaborazione propria"))
+
+    # 6 close: what the data do not say yet, and where to read more
+    b = S.lines(W / 2, 330, ["Sono descrizioni,", "non spiegazioni"], 76, 92, weight=800)
+    b += S.lines(W / 2, 560, ["Questi confronti non separano ancora", "previdenza e assistenza e non contano", "i fondi pensione privati: ne parlo", "nei prossimi due post."], 38, 54, color=S.DIM)
+    b += S.text(W / 2, 900, "Post completo, fonti e codice", 44, weight=700) + S.text(W / 2, 970, "link in bio", 52, S.ORANGE, 800)
+    slides.append(b + S.footer(W, H - 110, "Fonti: Eurostat, Banca Mondiale, Commissione europea, elaborazione propria"))
+
+    for i, body in enumerate(slides, 1):
+        print(S.render(S.svg(S.FEED, body), out / f"instagram_{i}.png"))
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
@@ -1078,8 +1217,8 @@ if __name__ == "__main__":
     parser.add_argument("--lang", choices=["it", "en"], default="it")
     parser.add_argument("--out", type=Path, help="Override the figure output directory")
     args = parser.parse_args()
-    if args.lang == "en" and (not args.posts or {"04", "05", "06", "07"} & set(args.posts)):
-        parser.error("English figures currently support posts 00-03: specify them explicitly")
+    if args.lang == "en" and (not args.posts or {"05", "06", "07"} & set(args.posts)):
+        parser.error("English figures currently support posts 00-04: specify them explicitly")
     LANG = args.lang
     OUT = args.out or (OUT.parent / "en/figures" if LANG == "en" else OUT)
     warnings.filterwarnings("ignore")
@@ -1113,4 +1252,6 @@ if __name__ == "__main__":
             social06(d06)
     if not only or "07" in only:
         d07 = data07()
-        fig07_spending(d07); fig07_per_head(d07); fig07_employment(d07); fig07_reform(d07); fig07_projections(d07); cover07(d07)
+        fig07_spending(d07); fig07_per_head(d07); fig07_pensioners(d07); fig07_ratios(d07); checks07_casellario(); fig07_employment(d07); fig07_reform(d07); fig07_projections(d07); cover07(d07)
+        if LANG == "it":
+            social07(d07)

@@ -13,6 +13,7 @@ from cifresignificative.core.catalog import (
     EUROSTAT_HIGHFREQ,
     EUROSTAT_INCOME,
     EUROSTAT_MIGRATION,
+    EUROSTAT_PENSIONS,
     EUROSTAT_PROJECTIONS,
     EUROSTAT_REGIONAL,
     EUROSTAT_REGIONAL_SBS,
@@ -38,6 +39,8 @@ from cifresignificative.core.sources import (
     eurostat,
     gisco_nuts,
     imf,
+    inps_gias,
+    inps_pensioni,
     istat,
     istat_migration,
     istat_unobserved,
@@ -63,6 +66,7 @@ RAW_EARNINGS = Path("data/raw/eurostat_earnings")
 RAW_MIGRATION = Path("data/raw/eurostat_migration")
 RAW_INCOME = Path("data/raw/eurostat_income")
 RAW_SELFEMP = Path("data/raw/eurostat_selfemp")
+RAW_PENSIONS = Path("data/raw/eurostat_pensions")
 RAW_SIZE = Path("data/raw/eurostat_size")
 RAW_MARKUP = Path("data/raw/eurostat_markup")
 RAW_BD = Path("data/raw/eurostat_bd")
@@ -217,6 +221,15 @@ def build_selfemp() -> pd.DataFrame:
     frames = []
     for ind in EUROSTAT_SELFEMP:
         df = jsonstat.parse(RAW_SELFEMP / f"{ind.name}.json", keep=ind.keep)
+        frames.append(df.assign(iso3=df["geo"].map(jsonstat.ISO3), table=ind.name))
+    return pd.concat(frames, ignore_index=True)
+
+
+def build_pensions() -> pd.DataFrame:
+    """Pension tables (ESSPROS, national accounts) in one long table: `iso3, geo, year, value, flag, table` (`table` = catalog name); kept out of the annual panel."""
+    frames = []
+    for ind in EUROSTAT_PENSIONS:
+        df = jsonstat.parse(RAW_PENSIONS / f"{ind.name}.json", keep=ind.keep)
         frames.append(df.assign(iso3=df["geo"].map(jsonstat.ISO3), table=ind.name))
     return pd.concat(frames, ignore_index=True)
 
@@ -476,6 +489,14 @@ if __name__ == "__main__":
         flows = istat_migration.load_flows()
         flows.to_parquet(OUT_DIR / "italy_internal_migration.parquet", index=False)
         print(f"Italian internal migration: {len(flows)} origin-destination rows, {flows.year.min()}-{flows.year.max()}")
+    if inps_pensioni.RAW.exists():
+        ip = inps_pensioni.load_long()
+        ip.to_parquet(OUT_DIR / "inps_pensioni.parquet", index=False)
+        print(f"INPS pensions: {len(ip)} rows, {ip.table.nunique()} tables, {ip.year.min()}-{ip.year.max()}")
+    if inps_gias.RAW.exists():
+        gi = inps_gias.load()
+        gi.to_parquet(OUT_DIR / "inps_gias.parquet", index=False)
+        print(f"INPS GIAS (Allegato 24, tables 8A and 13A): {len(gi)} rows, reports {sorted(gi.report.unique())}")
     if cpt.RAW_DIR.exists():
         spend = cpt.load()
         spend.to_parquet(OUT_DIR / "italy_cpt_spending.parquet", index=False)
@@ -516,6 +537,9 @@ if __name__ == "__main__":
     inc = build_income()
     inc.to_parquet(OUT_DIR / "income_dist.parquet", index=False)
     print(f"income distribution: {len(inc)} rows")
+    pens = build_pensions()
+    pens.to_parquet(OUT_DIR / "pensions_esspros.parquet", index=False)
+    print(f"pensions (ESSPROS): {len(pens)} rows, {pens.table.nunique()} tables, {pens.year.min()}-{pens.year.max()}")
     mg = pd.concat([d.assign(table=k) for k, d in build_migration().items()], ignore_index=True)
     mg.to_parquet(OUT_DIR / "migration.parquet", index=False)
     print(f"migration: {len(mg)} rows")
@@ -539,3 +563,9 @@ if __name__ == "__main__":
         print(f"pensions snapshot: {len(snap)} rows")
     except FileNotFoundError as exc:
         print(f"pensions snapshot skipped: {exc}", file=sys.stderr)
+    try:
+        side = oecd.load_side()
+        side.to_parquet(OUT_DIR / "pensions_oecd_private.parquet", index=False)
+        print(f"pensions, OECD private and funded: {len(side)} rows, {side.indicator.nunique()} indicators, {side.year.min()}-{side.year.max()}")
+    except FileNotFoundError as exc:
+        print(f"pensions, OECD private and funded skipped: {exc}", file=sys.stderr)

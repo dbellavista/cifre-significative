@@ -71,3 +71,46 @@ def load_snapshot() -> pd.DataFrame:
         df = df[df.REF_AREA.isin(geo_of) & (df.TIME_PERIOD == 2024)]
         frames.append(df.assign(flow=flow)[["flow", "REF_AREA", "MEASURE", "UNIT_MEASURE", "SEX", "AGE", "OPTIONALITY", "TIME_PERIOD", "OBS_VALUE"]])
     return pd.concat(frames, ignore_index=True).drop_duplicates()
+
+
+# Pension financing beyond the public pillar (pension posts 07-07.2) -> data/processed/pensions_oecd_private.parquet (side table, not the panel).
+# name -> (agency,dataflow, SDMX key). Keys are narrow on purpose: unfiltered, these flows are 400-600 MB (the c[...] filters are ignored).
+SIDE_FLOWS = {
+    # SOCX: old age and survivors (TP01), total cash + in kind, % of GDP, public (ES10) and mandatory + voluntary private (ES20_30); to 2021-2023
+    "socx_oldage": ("OECD.ELS.SPD,DSD_SOCX_AGG@DF_PUB_PRV", ".A.SOCX.PT_B1GQ.._T.TP01."),
+    # Asset-backed pensions (Global Pension Statistics): investment (1000 = assets), contributions (3100), benefits (4000), all plans, % of GDP
+    "pension_assets": ("OECD.DAF.CM,DSD_FP@DF_FPS", ".A.1000+3100+4000.PT_B1GQ._T._T._T"),
+}
+SIDE_MEASURES = {("socx_oldage", "ES10"): "socx_oldage_public_pct_gdp", ("socx_oldage", "ES20_30"): "socx_oldage_private_pct_gdp",
+                 ("pension_assets", "1000"): "pension_assets_pct_gdp", ("pension_assets", "3100"): "pension_contributions_pct_gdp",
+                 ("pension_assets", "4000"): "pension_fund_benefits_pct_gdp"}
+
+
+def fetch_side(name: str, force: bool = False) -> Path:
+    RAW_DIR.mkdir(parents=True, exist_ok=True)
+    out = RAW_DIR / f"{name}.csv"
+    if out.exists() and not force:
+        return out
+    flow, key = SIDE_FLOWS[name]
+    url = f"https://sdmx.oecd.org/public/rest/data/{flow},/{key}?dimensionAtObservation=AllDimensions"
+    resp = requests.get(url, headers={"Accept": "application/vnd.sdmx.data+csv; labels=id"}, timeout=300)
+    resp.raise_for_status()
+    out.write_bytes(resp.content)
+    record(f"oecd_{name}", source="oecd-sdmx", dataset=flow, url=url)
+    return out
+
+
+def load_side() -> pd.DataFrame:
+    """Long table `iso3, geo, year, indicator, value, flag` for the side flows (EU27 and benchmarks in `ISO3`); empty values dropped."""
+    geo_of = {v: k for k, v in ISO3.items()}
+    frames = []
+    for name in SIDE_FLOWS:
+        df = pd.read_csv(RAW_DIR / f"{name}.csv", dtype={"TIME_PERIOD": int, "MEASURE": str})
+        code = df["EXPEND_SOURCE"] if name == "socx_oldage" else df["MEASURE"]
+        df = df.assign(indicator=[SIDE_MEASURES[(name, c)] for c in code])
+        df = df[df.REF_AREA.isin(geo_of) & df.OBS_VALUE.notna()]
+        frames.append(pd.DataFrame({"iso3": df.REF_AREA, "geo": df.REF_AREA.map(geo_of), "year": df.TIME_PERIOD, "indicator": df.indicator, "value": df.OBS_VALUE, "flag": df.OBS_STATUS}))
+    out = pd.concat(frames, ignore_index=True)
+    if out.duplicated(["iso3", "year", "indicator"]).any():
+        raise ValueError("oecd side flows: duplicate (iso3, year, indicator) after filtering")
+    return out
