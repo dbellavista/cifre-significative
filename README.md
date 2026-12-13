@@ -27,8 +27,12 @@ Un articolo per risultato; i numeri citati si ricalcolano con il codice di quest
 | Significant Figures (Cesena) | [Is Cesena growing? It depends on what we measure.](https://danielebellavista.substack.com/p/is-cesena-growing-it-depends-on-what) | `studies/cesena/notebooks/` |
 | Cesena edition | [I redditi crescono. E gli stipendi?](https://danielebellavista.substack.com/p/i-redditi-crescono-e-gli-stipendi) | `studies/cesena/notebooks/` |
 | Significant Figures (Cesena) | [Incomes are rising. What about wages?](https://danielebellavista.substack.com/p/cesena-incomes-are-rising-what-about) | `studies/cesena/notebooks/` |
+| Cesena edition | [Più part-time o stipendi più bassi?](https://danielebellavista.substack.com/p/piu-part-time-o-stipendi-piu-bassi) | `studies/cesena/notebooks/06_hours.ipynb` |
+| Significant Figures (Cesena) | [More part-time work or lower pay?](https://danielebellavista.substack.com/p/more-part-time-work-or-lower-pay) | `studies/cesena/notebooks/06_hours.ipynb` |
 | Cesena edition | [Perché Cesena cresce meno dei comuni vicini](https://danielebellavista.substack.com/p/perche-cesena-cresce-meno-dei-comuni) | `studies/cesena/notebooks/04_income_demography.ipynb` |
+| Significant Figures (Cesena) | [Why Cesena is growing less than its neighbouring towns](https://danielebellavista.substack.com/p/why-cesena-is-growing-less-than-its) | `studies/cesena/notebooks/04_income_demography.ipynb` |
 | Cesena edition | [Quanto spende Cesena, contando anche l'Unione](https://danielebellavista.substack.com/p/quanto-spende-cesena-contando-anche) | `studies/cesena/notebooks/01_fiscal_policy.ipynb` |
+| Cesena edition | [Cesena spende poco e offre molti servizi?](https://danielebellavista.substack.com/p/cesena-spende-poco-e-offre-molti) | `studies/cesena/notebooks/01_fiscal_policy.ipynb` |
 
 ## Cosa c'è
 | cartella | contenuto |

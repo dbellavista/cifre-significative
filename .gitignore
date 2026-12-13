@@ -13,3 +13,5 @@ data/external/source/euklems/
 .obsidian
 *.swp
 reporting/node_modules/
+# Local secrets written by `elevenlabs onboard`
+/.env
