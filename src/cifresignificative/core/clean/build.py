@@ -230,6 +230,10 @@ def build_pensions() -> pd.DataFrame:
     frames = []
     for ind in EUROSTAT_PENSIONS:
         df = jsonstat.parse(RAW_PENSIONS / f"{ind.name}.json", keep=ind.keep)
+        if ind.name.startswith("nuts2_"):  # every geo was requested: keep EU27 NUTS2 regions, without extra-regio
+            df = df[df.geo.str.len().eq(4) & df.geo.str[:2].isin(jsonstat.NUTS_COUNTRIES) & ~df.geo.str.endswith("ZZ")]
+            frames.append(df.assign(iso3=df["geo"].str[:2].map(jsonstat.ISO3), table=ind.name))
+            continue
         frames.append(df.assign(iso3=df["geo"].map(jsonstat.ISO3), table=ind.name))
     return pd.concat(frames, ignore_index=True)
 

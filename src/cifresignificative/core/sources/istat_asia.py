@@ -6,6 +6,7 @@ Maps 2-digit ATECO 2007 divisions into Cesena's key specialization clusters (`ag
 `construction_re`, `tradable_manuf`, `commerce_hospitality`, `services_other`) for Shift-Share and average firm-size analysis.
 """
 import sys
+import time
 from pathlib import Path
 
 import pandas as pd
@@ -116,6 +117,7 @@ def fetch(force: bool = False, raw_dir: Path = RAW_DIR) -> Path:
     fetch_size_classes(force=force, raw_dir=raw_dir)
     fetch_belt_totals(force=force, raw_dir=raw_dir)
     fetch_areas(force=force, raw_dir=raw_dir)
+    fetch_province_sizes(force=force, raw_dir=raw_dir)
     return out
 
 
@@ -180,6 +182,44 @@ def fetch_size_classes(force: bool = False, raw_dir: Path = RAW_DIR) -> Path:
     r.raise_for_status()
     out.write_bytes(r.content)
     record("istat_asia_muni_size_2d", source="istat-sdmx", dataset=f"{FLOW_MUNI_2D}_size", url=url)
+    return out
+
+
+# The 30 municipalities of the province of Forlì-Cesena (ISTAT codes, 2024 boundaries; no merger since 2012 in this province)
+FC_COMUNI_IDS: tuple[str, ...] = (
+    "040001", "040003", "040004", "040005", "040007", "040008", "040009", "040011", "040012", "040013",
+    "040014", "040015", "040016", "040018", "040019", "040020", "040022", "040028", "040031", "040032",
+    "040033", "040036", "040037", "040041", "040043", "040044", "040045", "040046", "040049", "040050",
+)
+PROVINCE_DIVISIONS: tuple[str, ...] = ("10", "78", "81")  # food manufacturing, temp agencies, cleaning (research track R1)
+
+
+def province_size_raw_path(raw_dir: Path = RAW_DIR) -> Path:
+    return raw_dir / "asia_fc_size_10_78_81.csv"
+
+
+def fetch_province_sizes(force: bool = False, raw_dir: Path = RAW_DIR, batch: int = 10, pause: float = 16.0) -> Path:
+    """Download local units and persons employed by size class for `PROVINCE_DIVISIONS` in the 30 municipalities of Forlì-Cesena (`2012-2024`).
+
+    One request with all 30 codes exceeds the server's URL segment limit (HTTP 400), so the codes go in batches of `batch`, `pause` seconds apart
+    (esploradati bans clients that send more than about four requests a minute). The batches are concatenated under one header.
+    """
+    out = province_size_raw_path(raw_dir)
+    if out.exists() and not force:
+        return out
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    parts: list[str] = []
+    divs, classes = "+".join(PROVINCE_DIVISIONS), "+".join(SIZE_CLASS_ORDER)
+    for i in range(0, len(FC_COMUNI_IDS), batch):
+        if parts:
+            time.sleep(pause)
+        url = f"{BASE}/IT1,{FLOW_MUNI_2D},1.0/A.{'+'.join(FC_COMUNI_IDS[i:i + batch])}.LU+LUEMPDAA.{divs}.{classes}?startPeriod=2012"
+        r = requests.get(url, headers=UA, timeout=300)
+        r.raise_for_status()
+        lines = r.text.splitlines()
+        parts.extend(lines if not parts else lines[1:])
+    out.write_text("\n".join(parts) + "\n")
+    record("istat_asia_fc_size", source="istat-sdmx", dataset=f"{FLOW_MUNI_2D}_fc_size", url=f"{BASE}/IT1,{FLOW_MUNI_2D},1.0/A.<30 Forlì-Cesena comuni>.LU+LUEMPDAA.{divs}.{classes}")
     return out
 
 
@@ -277,7 +317,15 @@ load_all = load
 
 def load_size_classes(raw_dir: Path = RAW_DIR) -> pd.DataFrame:
     """Load tidy `comune_id, year, ateco_2d, specialization, size_class, size_label, is_total, local_units, employees, avg_firm_size` table."""
-    p = size_raw_path(raw_dir)
+    return _tidy_size_file(size_raw_path(raw_dir))
+
+
+def load_province_sizes(raw_dir: Path = RAW_DIR) -> pd.DataFrame:
+    """Same layout as `load_size_classes`, for the 30 municipalities of Forlì-Cesena and the divisions `PROVINCE_DIVISIONS` (`fetch_province_sizes`)."""
+    return _tidy_size_file(province_size_raw_path(raw_dir))
+
+
+def _tidy_size_file(p: Path) -> pd.DataFrame:
     if not p.exists():
         raise FileNotFoundError(
             f"{p} not found; run `uv run python -m cifresignificative.core.sources.istat_asia fetch`"

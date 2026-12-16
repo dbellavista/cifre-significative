@@ -444,6 +444,67 @@ def sector_size_swing(
     return out.reset_index()
 
 
+def size_class_gaps(
+    size_df: pd.DataFrame,
+    ateco: str = "10",
+    size_class: str = "W_GE250",
+    min_jobs: float = 250.0,
+) -> pd.DataFrame:
+    """Municipality-spells in which division `ateco` has employees in `size_class` (at least `min_jobs`), then none for one or more years, then again.
+
+    A class that empties and refills points to one large unit leaving and re-entering the register (or being attributed elsewhere), not to the
+    sector: the research track R1 check on the 30 municipalities of Forlì-Cesena (`istat_asia.load_province_sizes`). An absent row counts as zero.
+    Returns `comune_id, last_year_before, gap_start, gap_end, first_year_after, employees_before, employees_after, units_before, units_after`.
+    """
+    sub = size_df[(size_df["ateco_2d"] == ateco) & (size_df["size_class"] == size_class)]
+    years = sorted(size_df["year"].unique())
+    emp = sub.pivot_table(index="comune_id", columns="year", values="employees", aggfunc="sum").reindex(columns=years).fillna(0.0)
+    lu = sub.pivot_table(index="comune_id", columns="year", values="local_units", aggfunc="sum").reindex(index=emp.index, columns=years).fillna(0.0)
+    rows: list[dict] = []
+    for cid, vals in emp.iterrows():
+        present = [float(v) >= min_jobs for v in vals]
+        i = 0
+        while i < len(years):
+            if present[i] and i + 1 < len(years) and not present[i + 1]:
+                j = i + 1
+                while j < len(years) and not present[j]:
+                    j += 1
+                if j < len(years):
+                    rows.append({
+                        "comune_id": str(cid), "last_year_before": int(years[i]), "gap_start": int(years[i + 1]), "gap_end": int(years[j - 1]),
+                        "first_year_after": int(years[j]), "employees_before": float(vals[years[i]]), "employees_after": float(vals[years[j]]),
+                        "units_before": float(lu.loc[cid, years[i]]), "units_after": float(lu.loc[cid, years[j]]),
+                    })
+                i = j
+            else:
+                i += 1
+    return pd.DataFrame(rows, columns=["comune_id", "last_year_before", "gap_start", "gap_end", "first_year_after", "employees_before", "employees_after", "units_before", "units_after"])
+
+
+# NUTS 2010 codes of the ASIA province flow -> INPS Osservatorio province labels (inps_osservatorio.load)
+ER_NUTS2010_TO_INPS: dict[str, str] = {"ITD51": "Piacenza", "ITD52": "Parma", "ITD53": "Reggio Emilia", "ITD54": "Modena", "ITD55": "Bologna",
+                                       "ITD56": "Ferrara", "ITD57": "Ravenna", "ITD58": "Forlì-Cesena", "ITD59": "Rimini"}
+
+
+def register_vs_inps(areas: pd.DataFrame, inps_workers: pd.DataFrame, year: int, nuts_to_province: dict[str, str] | None = None) -> pd.DataFrame:
+    """Year-on-year change of all-sector ASIA employees and INPS private-sector employees by province, with ranks (1 = highest).
+
+    `areas` is `istat_asia.load_areas()`; `inps_workers` has `year, province, workers` (INPS Osservatorio totals, province of work). The two sources
+    count different things (annual average of employees and self-employed in local units; workers with at least one paid day), so only direction and
+    rank are comparable. A province whose register change is far below its INPS change points to a register effect.
+    """
+    nuts_to_province = nuts_to_province or ER_NUTS2010_TO_INPS
+    tot = areas[areas["ateco_2d"] == "TOTAL"].pivot_table(index="area", columns="year", values="employees")
+    w = inps_workers.pivot_table(index="province", columns="year", values="workers")
+    out = pd.DataFrame(index=pd.Index(list(nuts_to_province), name="area"))
+    out["province"] = [nuts_to_province[a] for a in out.index]
+    out["asia_pct"] = (tot.loc[out.index, year] / tot.loc[out.index, year - 1] - 1.0) * 100.0
+    out["inps_pct"] = [(w.loc[pv, year] / w.loc[pv, year - 1] - 1.0) * 100.0 for pv in out["province"]]
+    out["asia_rank"] = out["asia_pct"].rank(ascending=False, method="min").astype(int)
+    out["inps_rank"] = out["inps_pct"].rank(ascending=False, method="min").astype(int)
+    return out.reset_index()
+
+
 def summarize_frame_sbs_benchmarks(
     panel: pd.DataFrame | None = None,
     sector: str = "totale",

@@ -2,9 +2,9 @@
 
 Figures are drawn for a phone screen (narrow, large text, few labels); see apply_mobile_style.
 
-Usage: uv run python scripts/publication_figures.py [00 ...]   -> figures/NN_name.png; the numbers quoted in
+Usage: uv run python scripts/publication_figures.py [00 ... 07.1]   -> figures/NN_name.png; the numbers quoted in
 the post are printed so they can be re-checked against the notebooks before publishing.
-Add --lang en for published posts 00-04; --out PATH overrides the figure directory.
+Add --lang en for published posts 00-05; --out PATH overrides the figure directory.
 """
 import argparse
 import textwrap
@@ -1211,14 +1211,169 @@ def social07(d: dict) -> None:
         print(S.render(S.svg(S.FEED, body), out / f"instagram_{i}.png"))
 
 
+# --- Post 07.1: the cumulo of pensions (notebook 46) -----------------------------------------------------------------------------------
+Y071 = 2025
+REG_IT = {"VALLE D'AOSTA": "Valle d'Aosta", "TRENTINO ALTO ADIGE": "Trentino-Alto Adige", "FRIULI VENEZIA GIULIA": "Friuli-Venezia Giulia", "EMILIA ROMAGNA": "Emilia-Romagna"}
+_reg = lambda k: REG_IT.get(k, k.title())
+_n = lambda v: f"{v:,.0f}".replace(",", " ") if abs(v) >= 10000 else f"{v:.0f}"  # house style: no separator below five digits, non-breaking space from five
+
+
+def data071() -> dict:
+    """Post 07.1: INPS Casellario tables (cumulo by type, sex, class and region), Istat-INPS shares 2008-2022, ESSPROS beneficiaries, NUTS2 population and employment."""
+    return {"ip": pd.read_parquet(PEN.INPS), "d": PEN.load_esspros(), "e": pd.read_parquet(PEN.ESSPROS), "panel": load_panel()}
+
+
+def checks071(d: dict) -> None:
+    """Numbers of the text that are not in a figure: pensioners and pensions, old-age pensions per old-age pensioner (the question left open by post 07), survivors' rules and ESSPROS overlap."""
+    ip = d["ip"]; y = ip[ip.year == Y071]
+    nb, npr = y.loc[y.table == "benef_tipo_sesso", "count"].sum(), y.loc[y.table == "prest_tipo_sesso", "count"].sum()
+    pt = y[y.table == "prest_tipo_sesso"].groupby("tipo")[["count", "amount_meur"]].sum()
+    print(f"07.1 Casellario {Y071}: pensioners {nb:,.0f}, pensions {npr:,.0f}, {npr / nb:.2f} per pensioner; work-injury (indennitarie) {pt.loc['Indennitaria', 'count']:,.0f} = {pt.loc['Indennitaria', 'count'] / npr * 100:.1f}% of pensions")
+    for k, tipo in (("vecchiaia", "Vecchiaia"), ("superstiti", "Superstiti")):
+        s = PEN.cumulo_summary(ip, k, "sesso", year=Y071); r = s.recipients.sum()
+        print(f"07.1 {k}: {pt.loc[tipo, 'count']:,.0f} pensions to {r:,.0f} people = {pt.loc[tipo, 'count'] / r:.2f} pensions of the type per recipient; in cumulo {s.in_cumulo.sum() / r * 100:.1f}%")
+    for k in PEN.CUMULO_TYPES:
+        s = PEN.cumulo_summary(ip, k, "sesso", year=Y071); print(f"07.1 {k} {Y071}: recipients {s.recipients.sum() / 1e6:.2f} m, in cumulo {s.in_cumulo.sum() / 1e6:.2f} m ({s.in_cumulo.sum() / s.recipients.sum() * 100:.1f}%), by sex {s.cumulo_pct.round(1).to_dict()}, recipients by sex (m) {(s.recipients / 1e6).round(2).to_dict()}")
+    MIN = 603.40 * 13; c = PEN.cumulo_classes(ip, "superstiti", Y071); n = PEN.cumulo(ip, "superstiti", "importo", Y071).groupby("cum")["count"].sum()
+    print(f"07.1 rules: minimum {MIN:,.2f} a year; thresholds {[round(k * MIN, 1) for k in (3, 4, 5)]} a year, {[round(k * MIN / 12, 2) for k in (3, 4, 5)]} a month; survivors in cumulo below 2000 a month {c.cumulo.iloc[:8].sum():.1f}% = {c.cumulo.iloc[:8].sum() / 100 * n[True] / 1e6:.2f} m")
+    for yy in (2008, 2024):
+        o = PEN.type_overlap(d["d"], yy); print(f"07.1 ESSPROS {yy}: types per pensioner {PEN.vs_others(o.types_per_pensioner)}; survivors with old age {PEN.vs_others(o.survivors_with_old_age_pct)}")
+    for sex in ("F", "M"):
+        print(f"07.1 ESSPROS 2024 {sex}: {PEN.vs_others(PEN.type_overlap(d['d'], 2024, sex).types_per_pensioner)}")
+    print("07.1 ESSPROS 2024 top:", PEN.type_overlap(d["d"], 2024).types_per_pensioner.sort_values(ascending=False).round(3).head(7).to_dict())
+    f = PEN.old_age_factors(d["d"], d["panel"], 2024); per_old = pt.loc["Vecchiaia", "count"] / PEN.cumulo_summary(ip, "vecchiaia", "sesso", year=Y071).recipients.sum(); pp = PEN.per_person_vs_per_type(d["d"], d["panel"], 2024)
+    print(f"07.1 post 07 question: old-age spending per pensioner {PEN.vs_others(f.per_benef_pct_gdppc)}; without extra old-age pensions (upper bound) {f.loc['ITA', 'per_benef_pct_gdppc'] / per_old:.1f}")
+    print("07.1 old age + survivors 2024:", {c: PEN.vs_others(pp[c]) for c in pp.columns}, "| per type top:", pp.per_type_pct_gdppc.sort_values(ascending=False).round(1).head(4).to_dict(),
+          f"| Italy/median per person {pp.loc['ITA', 'per_person_pct_gdppc'] / pp.per_person_pct_gdppc.drop('ITA').median():.2f}, per type {pp.loc['ITA', 'per_type_pct_gdppc'] / pp.per_type_pct_gdppc.drop('ITA').median():.2f}")
+
+
+def fig071_series(d: dict) -> None:
+    """Share of pensioners with two or more pensions, 2008-2022 (Istat-INPS reports, years with the figure in the text)."""
+    h = PEN.cumulo_series().dropna(subset=["one_pct"]); two = 100 - h.one_pct
+    print("07.1 two or more pensions, %:", two.round(1).to_dict())
+    fig, ax = plt.subplots(figsize=(5.4, 3.3)); ax.plot(two.index, two, color=ITALY_C, lw=2.6, marker="o", ms=6)
+    for yr in (two.index.min(), two.index.max()):
+        ax.annotate(f"{_r1(two[yr])}%", (yr, two[yr]), xytext=(0, 10), textcoords="offset points", ha="center", fontsize=12, fontweight="bold", color=ITALY_C)
+    ax.set(ylim=(0, 45), xlim=(2007, 2023), ylabel="% dei pensionati"); ax.set_xticks([2008, 2012, 2016, 2020])
+    ax.set_title("Pensionati con più di una pensione", fontsize=12.5); fig.tight_layout(); save(fig, "07_1_serie")
+
+
+LAB071 = {"vecchiaia": "Vecchiaia\n(anche anticipata)", "superstiti": "Reversibilità", "invalidita": "Invalidità", "assistenza": "Assistenza"}
+
+
+def fig071_types(d: dict) -> None:
+    """Share of the recipients of each type who also receive another type, women and men, Y071."""
+    rows = {k: PEN.cumulo_summary(d["ip"], k, "sesso", year=Y071).cumulo_pct for k in PEN.CUMULO_TYPES}
+    print("07.1 types, % in cumulo by sex:", {k: v.round(1).to_dict() for k, v in rows.items()})
+    fig, ax = plt.subplots(figsize=(5.4, 4.2)); yy = np.arange(len(rows))[::-1]
+    for y_, (k, v) in zip(yy, rows.items(), strict=True):
+        for dy, sex, col in ((0.19, "Femmine", ITALY_C), (-0.19, "Maschi", EU_C)):
+            ax.barh(y_ + dy, v[sex], 0.36, color=col); ax.text(float(v[sex]) + 1.2, float(y_ + dy), f"{_r1(v[sex])}%", va="center", fontsize=11, color=col, fontweight="bold")
+    ax.set_yticks(yy, [LAB071[k] for k in rows]); ax.set(xlim=(0, 100), xlabel=f"% di chi la riceve, {Y071}"); ax.grid(axis="y", visible=False)
+    from matplotlib.patches import Patch
+    ax.legend(handles=[Patch(color=ITALY_C, label="donne"), Patch(color=EU_C, label="uomini")], loc="lower right", bbox_to_anchor=(1.06, -0.03), frameon=False)
+    ax.set_title("Chi riceve anche un altro tipo di pensione", fontsize=12.5); fig.tight_layout(); save(fig, "07_1_tipi")
+
+
+def fig071_amounts(d: dict) -> None:
+    """Mean gross yearly amounts, Y071: people with only an old-age pension against people in cumulo (own old-age pension + other pensions), women and men."""
+    s = PEN.cumulo_summary(d["ip"], "vecchiaia", "sesso", year=Y071); sv = PEN.cumulo_summary(d["ip"], "superstiti", "sesso", year=Y071)
+    w, m, f = s.loc["Femmine"], s.loc["Maschi"], sv.loc["Femmine"]
+    print(f"07.1 amounts {Y071}: women old age only {w.eur_type_only:,.0f}, cumulo {w.eur_type_cumulo:,.0f} + {w.eur_other_cumulo:,.0f} = {w.eur_type_cumulo + w.eur_other_cumulo:,.0f}; men {m.eur_type_only:,.0f}, {m.eur_type_cumulo:,.0f} + {m.eur_other_cumulo:,.0f} = {m.eur_type_cumulo + m.eur_other_cumulo:,.0f}; "
+          f"women survivors only {f.eur_type_only:,.0f}, cumulo {f.eur_type_cumulo:,.0f} + {f.eur_other_cumulo:,.0f} = {f.eur_type_cumulo + f.eur_other_cumulo:,.0f}")
+    bars = [("Donne, solo\nvecchiaia", w.eur_type_only, 0), ("Donne, vecchiaia\n+ altre", w.eur_type_cumulo, w.eur_other_cumulo), ("Uomini, solo\nvecchiaia", m.eur_type_only, 0), ("Uomini, vecchiaia\n+ altre", m.eur_type_cumulo, m.eur_other_cumulo)]
+    fig, ax = plt.subplots(figsize=(5.4, 3.9)); yy = np.arange(len(bars))[::-1]
+    for y_, (_, own, oth) in zip(yy, bars, strict=True):
+        ax.barh(y_, own / 1e3, 0.62, color=ITALY_C); ax.barh(y_, oth / 1e3, 0.62, left=own / 1e3, color=PEER_C)
+        ax.text(float(own + oth) / 1e3 + 0.5, float(y_), _n(own + oth), va="center", fontsize=11.5, fontweight="bold", color=INK)
+    ax.set_yticks(yy, [b[0] for b in bars]); ax.set(xlim=(0, 40), xlabel=f"migliaia di euro lordi all'anno, {Y071}"); ax.grid(axis="y", visible=False)
+    ax.text(0.6, yy[1], "vecchiaia", color="white", fontsize=11, fontweight="bold", va="center"); ax.text(bars[1][1] / 1e3 + 0.6, yy[1], "altre", color=INK, fontsize=11, fontweight="bold", va="center")
+    ax.set_title("Quanto vale ogni parte", fontsize=12.5); fig.tight_layout(); save(fig, "07_1_importi")
+
+
+GROUPS071 = [("meno di\n500", 2), ("500-\n999", 4), ("1000-\n1499", 6), ("1500-\n1999", 8), ("2000-\n2999", 11), ("3000\ne più", 16)]  # cumulative number of INPS classes in each group
+
+
+def fig071_survivors(d: dict) -> None:
+    """Survivors' pension recipients by class of total pension income a month (gross yearly / 12), only survivors' pensions against cumulo, Y071, INPS classes grouped."""
+    c = PEN.cumulo_classes(d["ip"], "superstiti", Y071); cut = [0] + [g[1] for g in GROUPS071]
+    g = pd.DataFrame({lab: c.iloc[a:b].sum() for (lab, _), a, b in zip(GROUPS071, cut[:-1], cut[1:], strict=True)}).T
+    assert abs(g.sum() - 100).max() < 1e-6; print("07.1 survivors by group, %:", g.round(1).to_dict(), "| below 1000:", g.iloc[:2].sum().round(1).to_dict())
+    fig, ax = plt.subplots(figsize=(5.4, 3.6)); xx = np.arange(len(g))
+    ax.bar(xx - 0.2, g.only, 0.4, color=PEER_C); ax.bar(xx + 0.2, g.cumulo, 0.4, color=ITALY_C)
+    for x_, v in zip(xx, g.only, strict=True): ax.text(x_ - 0.2, v + 0.8, f"{v:.0f}", ha="center", fontsize=10, color=INK2)
+    for x_, v in zip(xx, g.cumulo, strict=True): ax.text(x_ + 0.2, v + 0.8, f"{v:.0f}", ha="center", fontsize=10, color=ITALY_C, fontweight="bold")
+    ax.set_xticks(xx, [lab for lab, _ in GROUPS071], fontsize=10); ax.set(ylim=(0, 48), ylabel="% dei beneficiari", xlabel=f"reddito da pensione al mese, euro lordi, {Y071}")
+    ax.text(-0.4, 44, "solo reversibilità", color=INK2, fontsize=11, fontweight="bold"); ax.text(2.6, 44, "con altre pensioni", color=ITALY_C, fontsize=11, fontweight="bold")
+    ax.set_title("La reversibilità da sola è piccola", fontsize=12.5); fig.tight_layout(); save(fig, "07_1_reversibilita")
+
+
+def _cumulo_regions(ip: pd.DataFrame) -> pd.DataFrame:
+    v = PEN.cumulo_summary(ip, "vecchiaia", ["regione", "sesso"], cut="regione_sesso", year=Y071).cumulo_pct.unstack("sesso"); sv = PEN.cumulo_summary(ip, "superstiti", "regione", year=Y071)
+    t = PEN.cumulo_summary(ip, "vecchiaia", "regione", year=Y071).cumulo_pct
+    r = pd.DataFrame({"women_old": v.Femmine, "men_old": v.Maschi, "all_old": t, "survivors": sv.cumulo_pct}); r.index = r.index.map(PEN.region_key); return r[r.index.notna()]
+
+
+def fig071_regions_old_age(d: dict) -> None:
+    """By region, Y071: share of women, of men and of all old-age pensioners who also receive another type (three dots on a line); Mezzogiorno labels in bold (said in the caption)."""
+    r = _cumulo_regions(d["ip"]).sort_values("women_old")
+    print(f"07.1 regions old age: all {r.all_old.min():.1f} ({r.all_old.idxmin()}) - {r.all_old.max():.1f} ({r.all_old.idxmax()}); women {r.women_old.min():.1f} ({r.women_old.idxmin()}) - {r.women_old.max():.1f} ({r.women_old.idxmax()}); men {r.men_old.min():.1f} ({r.men_old.idxmin()}) - {r.men_old.max():.1f} ({r.men_old.idxmax()})")
+    fig, ax = plt.subplots(figsize=(5.4, 6.4)); yy = np.arange(len(r))
+    ax.hlines(yy, r.men_old, r.women_old, color="#c9ced6", lw=2.4, zorder=1)
+    ax.scatter(r.women_old, yy, s=60, color=ITALY_C, zorder=3); ax.scatter(r.men_old, yy, s=60, color=EU_C, zorder=3); ax.scatter(r.all_old, yy, s=60, color=INK2, zorder=3)
+    ax.set_yticks(yy, [_reg(k) for k in r.index], fontsize=10.5)
+    for t, k in zip(ax.get_yticklabels(), r.index, strict=True): t.set_fontweight("bold" if k in PEN.SOUTH else "normal")
+    ax.set(xlim=(0, 60), xlabel=f"% in cumulo con un altro tipo, {Y071}")
+    for col, lab, c in (("men_old", "uomini", EU_C), ("all_old", "tutti", INK2), ("women_old", "donne", ITALY_C)):
+        ax.text(r[col].iloc[-1], len(r) - 0.2, lab, color=c, fontsize=11, fontweight="bold", ha="center", va="bottom")
+    ax.set_ylim(-0.7, len(r) + 0.9); ax.grid(axis="y", visible=False)
+    ax.set_title("% di pensionati di vecchiaia in cumulo\ncon un altro tipo di pensione", fontsize=12.5); fig.tight_layout(); save(fig, "07_1_regioni_vecchiaia")
+
+
+def fig071_regions_survivors(d: dict) -> None:
+    """By region, Y071: share of survivors' pension recipients (women and men) who also receive another type; Mezzogiorno in blue, as in the pensioners-per-employed figure."""
+    r = _cumulo_regions(d["ip"]).sort_values("survivors")
+    print(f"07.1 regions survivors: {r.survivors.min():.1f} ({r.survivors.idxmin()}) - {r.survivors.max():.1f} ({r.survivors.idxmax()})")
+    fig, ax = plt.subplots(figsize=(5.4, 6.2)); yy = np.arange(len(r))
+    ax.barh(yy, r.survivors, color=[ITALY_C if k in PEN.SOUTH else PEER_C for k in r.index]); ax.set_yticks(yy, [_reg(k) for k in r.index], fontsize=10.5)
+    for y_, v in zip(yy, r.survivors, strict=True): ax.text(float(v) + 0.8, float(y_), f"{_r1(v)}%", va="center", fontsize=9.5, color=INK2)
+    ax.set(xlim=(0, 92), xlabel=f"% di chi riceve una reversibilità, {Y071}"); ax.grid(axis="y", visible=False)
+    ax.set_title("% di pensionati con una reversibilità\nin cumulo con un altro tipo di pensione", fontsize=12.5); fig.tight_layout(); save(fig, "07_1_regioni_reversibilita")
+
+
+def fig071_regions_employed(d: dict) -> None:
+    """Pensioners (Casellario, residence) per employed person (LFS, NUTS2), Y071, by region; Mezzogiorno in blue."""
+    R = PEN.regions(d["ip"], d["e"], Y071).sort_values("pensioners_per_employed"); it = R[["pensioners", "pop65", "employed"]].sum()
+    g = R.groupby("south")[["pensioners", "pop65", "employed", "benefits"]].sum(); inc = R.assign(a=R.income_month_eur * R.pensioners).groupby("south").a.sum() / g.pensioners
+    print(f"07.1 regions: per 65+ {R.pensioners_per_65.min():.2f} ({R.pensioners_per_65.idxmin()}) - {R.pensioners_per_65.max():.2f} ({R.pensioners_per_65.idxmax()}), Italy {it.pensioners / it.pop65:.2f}; per employed {R.pensioners_per_employed.min():.2f} - {R.pensioners_per_employed.max():.2f}, Italy {it.pensioners / it.employed:.2f}; "
+          f"Centre-North/South per 65+ {(g.pensioners / g.pop65).round(2).tolist()}, per employed {(g.pensioners / g.employed).round(2).tolist()}, employed per 65+ {(g.employed / g.pop65).round(2).tolist()}, income a month {inc.round(0).tolist()}")
+    print(f"07.1 regions: assistance {R.assistance_pct.min():.2f} ({R.assistance_pct.idxmin()}) - {R.assistance_pct.max():.2f} ({R.assistance_pct.idxmax()}); topped up {R.topped_up_pct.min():.2f} ({R.topped_up_pct.idxmin()}) - {R.topped_up_pct.max():.2f} ({R.topped_up_pct.idxmax()})")
+    s = PEN.cumulo_summary(d["ip"], "vecchiaia", "regione", year=Y071); s.index = s.index.map(PEN.region_key); s = s[s.index.notna()]
+    sv = PEN.cumulo_summary(d["ip"], "superstiti", "regione", year=Y071); sv.index = sv.index.map(PEN.region_key); sv = sv[sv.index.notna()]
+    for lab, x in (("old age", s), ("survivors", sv)):
+        gg = x.groupby(x.index.isin(PEN.SOUTH))[["in_cumulo", "recipients"]].sum(); print(f"07.1 regions {lab} in cumulo Centre-North/South:", (gg.in_cumulo / gg.recipients * 100).round(1).tolist())
+    fig, ax = plt.subplots(figsize=(5.4, 6.2)); yy = np.arange(len(R))
+    ax.barh(yy, R.pensioners_per_employed, color=[ITALY_C if s_ else PEER_C for s_ in R.south]); ax.set_yticks(yy, [_reg(k) for k in R.index], fontsize=10.5)
+    for y_, v in zip(yy, R.pensioners_per_employed, strict=True): ax.text(float(v) + 0.01, float(y_), f"{v:.2f}", va="center", fontsize=9.5, color=INK2)
+    ax.axvline(it.pensioners / it.employed, color=INK2, lw=0.9, ls=":"); ax.text(it.pensioners / it.employed + 0.01, -1.3, f"Italia {it.pensioners / it.employed:.2f}", fontsize=10, color=INK2)
+    ax.set(xlim=(0, 1.08), ylim=(-1.8, len(R) - 0.4), xlabel=f"pensionati per ogni occupato, {Y071}"); ax.grid(axis="y", visible=False)
+    ax.set_title("Pensionati per occupato\n(in blu il Mezzogiorno)", fontsize=12.5); fig.tight_layout(); save(fig, "07_1_regioni_occupati")
+
+
+def cover071(d: dict) -> None:
+    """Share/preview image 1200x630: women and men with an old-age pension who also receive another type, Y071."""
+    s = PEN.cumulo_summary(d["ip"], "vecchiaia", "sesso", year=Y071); w, m = s.loc["Femmine", "cumulo_pct"], s.loc["Maschi", "cumulo_pct"]; print(f"07.1 cover: women {w:.1f}%, men {m:.1f}%")
+    _cover("07_1", "Pensioni: chi ne riceve più d'una", f"Pensionati di vecchiaia che ricevono anche un altro tipo di pensione, {Y071}", [("Donne", w, ITALY_C), ("Uomini", m, EU_C)], lambda v: f"{_r1(v)}%", w)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("posts", nargs="*", choices=["00", "01", "02", "03", "04", "05", "06", "07"])
+    parser.add_argument("posts", nargs="*", choices=["00", "01", "02", "03", "04", "05", "06", "07", "07.1"])
     parser.add_argument("--lang", choices=["it", "en"], default="it")
     parser.add_argument("--out", type=Path, help="Override the figure output directory")
     args = parser.parse_args()
-    if args.lang == "en" and (not args.posts or {"05", "06", "07"} & set(args.posts)):
-        parser.error("English figures currently support posts 00-04: specify them explicitly")
+    if args.lang == "en" and (not args.posts or {"06", "07", "07.1"} & set(args.posts)):
+        parser.error("English figures currently support posts 00-05: specify them explicitly")
     LANG = args.lang
     OUT = args.out or (OUT.parent / "en/figures" if LANG == "en" else OUT)
     warnings.filterwarnings("ignore")
@@ -1255,3 +1410,6 @@ if __name__ == "__main__":
         fig07_spending(d07); fig07_per_head(d07); fig07_pensioners(d07); fig07_ratios(d07); checks07_casellario(); fig07_employment(d07); fig07_reform(d07); fig07_projections(d07); cover07(d07)
         if LANG == "it":
             social07(d07)
+    if not only or "07.1" in only:
+        d071 = data071()
+        checks071(d071); fig071_series(d071); fig071_types(d071); fig071_amounts(d071); fig071_survivors(d071); fig071_regions_old_age(d071); fig071_regions_survivors(d071); fig071_regions_employed(d071); cover071(d071)

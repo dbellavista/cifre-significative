@@ -104,3 +104,16 @@ def test_processed_totals_match_the_casellario_report():
     for table in ("prest_tipo_sesso", "prest_importo"):
         assert y.loc[y.table == table, "count"].sum() == 23_181_898
     assert abs(y.loc[y.table == "benef_tipo_sesso", "amount_meur"].sum() - 372_450) <= 5  # rounding of cells in EUR million
+
+
+@pytest.mark.skipif(not PROCESSED.exists(), reason="processed data missing")
+def test_processed_awarded_series_cuts_add_up():
+    d = pd.read_parquet(PROCESSED)
+    if "liquidate_serie" not in set(d.table):
+        pytest.skip("awarded-pension series not fetched")
+    tot = {t: d[d.table == t].groupby("year")["count"].sum() for t in ("liquidate_serie", "liquidate_serie_sesso", "liquidate_serie_regione")}
+    assert tot["liquidate_serie"].index.min() == 1997
+    pd.testing.assert_series_equal(tot["liquidate_serie"], tot["liquidate_serie_sesso"], check_names=False)
+    assert (tot["liquidate_serie_regione"] - tot["liquidate_serie"]).abs().max() <= 0.001 * tot["liquidate_serie"].max()  # pensions paid abroad have no INPS-office region
+    s = d[(d.table == "liquidate_serie") & (d.sottocateg == "Anticipate")].set_index("year")
+    assert s.loc[2019, "count"] > 1.3 * s.loc[2018, "count"]  # the Quota 100 year

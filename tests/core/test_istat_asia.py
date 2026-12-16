@@ -35,3 +35,37 @@ def test_load_areas_keeps_total_apart_from_food_and_translates_nuts(tmp_path: Pa
 def test_area_codes_are_nuts_2010() -> None:
     assert "ITD58" in istat_asia.AREA_CODES and "ITH58" not in istat_asia.AREA_CODES
     assert len([c for c in istat_asia.AREA_CODES if len(c) == 5]) == 9
+
+
+def test_load_province_sizes_reads_divisions_and_classes(tmp_path: Path) -> None:
+    rows = [
+        ("40043", "LUEMPDAA", "10", "W_GE250", 2021, 1031.25),  # leading zero lost in a numeric read: format_comune_id restores it
+        ("040043", "LU", "10", "W_GE250", 2021, 1.0),
+        ("040043", "LUEMPDAA", "10", "TOTAL", 2022, 14.0),
+        ("040007", "LUEMPDAA", "78", "W50_249", 2024, 300.0),
+    ]
+    _write(istat_asia.province_size_raw_path(tmp_path), rows)
+    d = istat_asia.load_province_sizes(tmp_path)
+    big = d[(d.comune_id == "040043") & (d.size_class == "W_GE250")].set_index("year")
+    assert big.loc[2021, "employees"] == 1031.25 and big.loc[2021, "local_units"] == 1.0
+    assert set(d.ateco_2d) == {"10", "78"} and set(d.comune_id) == {"040043", "040007"}
+
+
+def test_fetch_province_sizes_batches_the_codes(tmp_path: Path, monkeypatch) -> None:
+    """All 30 codes in one URL give HTTP 400; batches of 10 keep the key short and are joined under one header."""
+    urls: list[str] = []
+
+    class R:
+        def __init__(self, url: str) -> None:
+            self.text = "H1,H2\n" + url.split("/A.")[1].split(".")[0] + ",1\n"
+
+        def raise_for_status(self) -> None:
+            pass
+
+    monkeypatch.setattr(istat_asia.requests, "get", lambda url, **_: urls.append(url) or R(url))
+    monkeypatch.setattr(istat_asia, "record", lambda *a, **k: None)
+    out = istat_asia.fetch_province_sizes(raw_dir=tmp_path, pause=0)
+    assert len(urls) == 3 and all(len(u.split("/A.")[1].split(".")[0]) < 260 for u in urls)
+    lines = out.read_text().splitlines()
+    assert lines[0] == "H1,H2" and len(lines) == 4
+    assert len(set(istat_asia.FC_COMUNI_IDS)) == 30 and all(c.startswith("040") for c in istat_asia.FC_COMUNI_IDS)

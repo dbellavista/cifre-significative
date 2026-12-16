@@ -10,7 +10,11 @@ from scipy import stats
 
 from cifresignificative.core.geo import CESENA, CORE_PEER_IDS
 from cifresignificative.core.sources import inps_osservatorio
-from cifresignificative.studies.cesena.analysis.economy import sector_size_swing
+from cifresignificative.studies.cesena.analysis.economy import (
+    register_vs_inps,
+    sector_size_swing,
+    size_class_gaps,
+)
 from cifresignificative.studies.cesena.analysis.fiscal import (
     compare_fiscal_regimes,
     mission_allocation_summary,
@@ -488,6 +492,26 @@ def _economy(c: _Claims, p: Path) -> None:
     big_ac = ac.set_index("size_class").loc["W_GE250", "delta_2024"]
     c.add("agcl_big_2024", big_ac, signed(big_ac, 0), "03", "2023-2024", src)
     c.add("agcl_rest_2024", ac["delta_2024"].sum() - big_ac, signed(ac["delta_2024"].sum() - big_ac, 0), "03", "2023-2024", src)
+    # R1, reproducible from public tables: the other 250+ food unit of the province that leaves the register, and INPS against the register in 2022
+    if (p / "asia_fc_sizes.parquet").exists():
+        gaps = size_class_gaps(pd.read_parquet(p / "asia_fc_sizes.parquet"))
+        gaps = gaps[gaps["comune_id"] != CESENA]
+        src = "asia_fc_sizes.parquet"
+        c.add("neighbour_food_gaps_n", len(gaps), f"{len(gaps)}", "03", "2012-2024", src)
+        if len(gaps) == 1:
+            g = gaps.iloc[0]
+            c.add("neighbour_food_before", g["employees_before"], num(g["employees_before"], 0), "03", str(g["last_year_before"]), src)
+            c.add("neighbour_food_after", g["employees_after"], num(g["employees_after"], 0), "03", str(g["first_year_after"]), src)
+    if list(inps_osservatorio.RAW.glob(inps_osservatorio.GLOB)):
+        rva = register_vs_inps(ar, inps_osservatorio.load().query("part_time == 'Totale' and kind == 'province'"), 2022).set_index("area")
+        rv = rva.loc["ITD58"]
+        gap = (rva["asia_pct"] - rva["inps_pct"]).sort_values()  # most negative first: register far below INPS
+        c.add("asia_inps_gap_fc_2022", gap["ITD58"], f"{gap['ITD58']:+.1f} points", "03", "2021-2022", "asia_areas.parquet; data/raw/inps_osservatorio", int((gap < gap["ITD58"]).sum() + 1), 9)
+        for k, a in enumerate(gap.index[1:3], start=2):
+            c.add(f"asia_inps_gap_{k}_2022", gap[a], f"{gap[a]:+.1f} points", "03", f"2021-2022, {rva.loc[a, 'province']}", "asia_areas.parquet; data/raw/inps_osservatorio")
+        src = "asia_areas.parquet; data/raw/inps_osservatorio"
+        c.add("asia_fc_2022", rv["asia_pct"], pct(rv["asia_pct"], 1), "03", "2021-2022, all sectors", src, int(rv["asia_rank"]), 9)
+        c.add("inps_fc_2022", rv["inps_pct"], pct(rv["inps_pct"], 1), "03", "2021-2022, private employees", src, int(rv["inps_rank"]), 9)
 
     fr = pd.read_parquet(p / "frame_sbs_municipal.parquet")
     fr = fr[fr["is_er_benchmark"].astype(bool)]

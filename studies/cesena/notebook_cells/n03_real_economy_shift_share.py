@@ -322,11 +322,23 @@ sizes = istat_asia.load_size_classes()
 print("Cesena food by size class:")
 display(sector_size_swing(sizes, ("10",)).round(2))
 print("Cesena temp agencies + cleaning by size class:")
-display(sector_size_swing(sizes, ("78", "81"), (2022, 2023, 2024)).round(2))'''),
+display(sector_size_swing(sizes, ("78", "81"), (2022, 2023, 2024)).round(2))
+
+# R1, reproducible from public tables (added 2026-12-13): 250+ food units that leave the register and return, in the 30 municipalities of
+# Forlì-Cesena, and the 2022 change of the register against INPS private-sector employees by province
+from pathlib import Path
+from cifresignificative.core.sources import inps_osservatorio
+from cifresignificative.studies.cesena.analysis.economy import register_vs_inps, size_class_gaps
+if Path("data/processed/cesena/asia_fc_sizes.parquet").exists():
+    print("Food (ATECO 10), units with 250+ employees that leave the register and come back, Forlì-Cesena municipalities:")
+    display(size_class_gaps(pd.read_parquet("data/processed/cesena/asia_fc_sizes.parquet")).round(0))
+if list(inps_osservatorio.RAW.glob(inps_osservatorio.GLOB)):
+    print("2021-2022 change by province: ASIA (all sectors) against INPS (private employees, province of work); ranks of 9:")
+    display(register_vs_inps(areas, inps_osservatorio.load().query("part_time == 'Totale' and kind == 'province'"), 2022).round(2))'''),
     (M, """## Takeaways (Pillar 3 — Local Real Economy; Descriptive)
 
 - **Job growth is `sensitive`.** Employment and competitive shift look strong to 2024 but depend on food manufacturing, temp agencies and cleaning, and on the end year. The food series breaks in 2022, at province level too, and the cause is unknown (research track R1).
-- **The food break (research track R1) is an `accepted-limit`.** It is local to Forlì-Cesena among the 9 Emilia-Romagna provinces and sits in Cesena's units of 250 or more employees; the cause is unknown and no series is preferred.
+- **The food break (research track R1) is an `accepted-limit`.** It is local to Forlì-Cesena among the 9 Emilia-Romagna provinces and sits in Cesena's units of 250 or more employees; one other 250+ food unit of the province leaves the register in 2022-2023 and returns in 2024, and INPS private employees of the province grow in 2022 while the register barely moves. The cause is unknown and no series is preferred.
 - **Larger units are `sensitive` for the same reasons.** Size classes do not track one set of plants: a firm crossing a threshold moves all its jobs, and agency staff are counted at the agency.
 - **FRAME-SBS (`sensitive`).** Real value added grew, but value added per worker swings with the same break. "Real" uses consumer prices; values per worker quoted for 2023 are nominal.
 - **Agriculture and exports (`context only`).** Province-level background; links to local firms are not tested.

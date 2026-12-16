@@ -319,7 +319,7 @@ EUROSTAT_SELFEMP: list[Indicator] = [
 ]
 
 # Pension beneficiaries, spending by type and means-testing, net vs gross, financing, accrued entitlements (ESSPROS, national accounts) -> data/processed/pensions_esspros.parquet.
-# Kept out of the annual panel like the income tables, so the national correlation screens do not change; used by the pension posts 07-07.2
+# Kept out of the annual panel like the income tables, so the national correlation screens do not change; used by the pension posts 07-07.4
 EUROSTAT_PENSIONS: list[Indicator] = [
     Indicator("pension_beneficiaries", "pensions", "spr_pns_ben", {"spdepb": "TOTAL", "spdepm": "TOTAL", "spscheme": "TOTAL", "sex": "T", "unit": "PER"}, "persons receiving at least one pension, counted once, 2006+"),
     Indicator("pension_beneficiaries_female", "pensions", "spr_pns_ben", {"spdepb": "TOTAL", "spdepm": "TOTAL", "spscheme": "TOTAL", "sex": "F", "unit": "PER"}, "women receiving at least one pension, 2006+"),
@@ -337,6 +337,9 @@ EUROSTAT_PENSIONS: list[Indicator] = [
               "age": ["Y55-59", "Y60-64", "Y65-69", "Y70-74", "Y_GE75", "Y55-64", "Y_GE65"]},
               "population in private households by labour status, thousands, ages 55+ (LFS; retirement is not a status here: see the 2023 ad hoc module); breaks in 2021 (new regulation)", keep=("age", "wstatus", "sex")),
     Indicator("funded_pension_entitlements_pct_gdp", "pensions", "nasa_10_pens1", {"unit": "PC_GDP", "penscheme": "S1PF", "na_item": "F63_LE"}, "private/funded schemes (second and third pillar), closing stock; supplementary table every 3 years (2015, 2018, 2021), a few countries yearly"),
+    # NUTS2 (fetched for every geo, `nuts2_` prefix; build keeps the 4-character codes): kept here, not in EUROSTAT_REGIONAL, so the regional screens (notebooks 25, 34) do not change
+    Indicator("nuts2_population_65plus", "pensions", "demo_r_pjanaggr3", {"sex": "T", "age": "Y_GE65", "unit": "NR"}, "population aged 65+ on 1 January, NUTS2 (post 07.1: pensioners per older person by region)"),
+    Indicator("nuts2_employed_ths", "pensions", "lfst_r_lfe2emp", {"sex": "T", "age": "Y_GE15", "unit": "THS_PER"}, "employed persons aged 15+, thousands, LFS, NUTS2 (post 07.1: pensions per employed person by region)"),
     Indicator("unfunded_pension_entitlements_pct_gdp", "pensions", "nasa_10_pens1", {"unit": "PC_GDP", "penscheme": "S13PU", "na_item": "F63_LE"}, "unfunded (pay-as-you-go) government schemes, accrued-to-date, closing stock; same years as funded"),
 ]
 

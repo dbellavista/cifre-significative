@@ -14,6 +14,8 @@ Tables and their caveats (`TABLES`):
 - `regime` (389): INPS pensions in force by calculation regime (retributivo, misto Dini, misto Fornero, contributivo puro), 2017-2026.
 - `flussi` (475): new INPS pensions by quarter of start, 2021-2026 (the last year is partial), category (incl. anticipata), management type.
 - `invalidi_serie` (384): civil invalidity benefits (pensions and indemnities), 2002-2026.
+- `cumulo_<type>_<cut>` (415 old age, 410 survivors, 414 invalidity, 411 assistance): Casellario pensioners who receive that type, split into "only this type" and "cumulo with other types" (`tiposi`), 2021-2025, by sex, area of residence or monthly amount class (yearly pension income / 12); amounts of this type (`amount_type_meur`), of the other types (`amount_other_meur`) and in total. Area, region and amount class only with the year as a filter (refused as a row; region released for 2025, and for survivors also 2021, region by sex not for survivors); amount class of invalidity and assistance, and age of every type, refused for every year (checked 2026-12-13).
+- `liquidate_serie*` (376): INPS pensions awarded (liquidate) in each year, 1997-2025, by sub-category (old age vs early `Anticipate`, invalidity, survivors, social allowances, civil invalidity) with mean age and mean monthly amount; by category and sex (mean age); by category and region of the INPS office. Sub-category by sex or by region is refused (confidentiality, checked 2026-12-13). Year of award, not of start (the flow reports count by start): Quota 100 and other early channels sit inside `Anticipate`.
 """
 import json
 import re
@@ -54,11 +56,20 @@ TABLES: dict[str, tuple[str, list[str], list[str]]] = {
     "regime": ("389", ["anno", "regime", "catego", "SESSO"], [N, "tot_impSUM", "Importo medio mensile"]),
     "flussi": ("475", ["annodec", "trimestri", "categ", "SESSO", "tgestio"], [N, "Età media alla decorrenza", "Importo medio alla decorrenza (in euro)"]),
     "invalidi_serie": ("384", ["ANNO", "tipoprest", "regione"], [N, "Importo medio mensile"]),
+    **{f"cumulo_{k}_{cut}": (oss, ["anno", dim, "tiposi"], [N, "redtipoSUM", "redaltroSUM", "redditoSUM"])
+       for k, oss in (("vecchiaia", "415"), ("superstiti", "410"), ("invalidita", "414"), ("assistenza", "411")) for cut, dim in (("sesso", "sesso"), ("area", "ZONA"), ("importo", "imp"))
+       if not (cut == "importo" and k in ("invalidita", "assistenza"))},  # refused for every year, as are the age cuts of old age and survivors (2026-12-13)
+    **{f"cumulo_{k}_regione": (oss, ["anno", "regio", "tiposi"], [N, "redtipoSUM", "redaltroSUM", "redditoSUM"]) for k, oss in (("vecchiaia", "415"), ("superstiti", "410"), ("invalidita", "414"), ("assistenza", "411"))},
+    **{f"cumulo_{k}_regione_sesso": (oss, ["anno", "regio", "tiposi", "sesso"], [N, "redtipoSUM", "redaltroSUM", "redditoSUM"]) for k, oss in (("vecchiaia", "415"), ("invalidita", "414"), ("assistenza", "411"))},
+    "liquidate_serie": ("376", ["ANNO", "sottocateg"], [N, "Età media", "Importo medio mensile"]),
+    "liquidate_serie_sesso": ("376", ["ANNO", "catego", "SESSO"], [N, "Età media"]),
+    "liquidate_serie_regione": ("376", ["ANNO", "regione", "catego"], [N]),
 }
-BY_YEAR = {"benef_regione_sesso", "prest_regione_tipo_sesso", "benef_area_importo_sesso"}  # year as a filter, one request per year (territorial cuts)
+BY_YEAR = {"benef_regione_sesso", "prest_regione_tipo_sesso", "benef_area_importo_sesso",
+           *(f"cumulo_{k}_{c}" for k in ("vecchiaia", "superstiti", "invalidita", "assistenza") for c in ("area", "importo", "regione", "regione_sesso"))}  # area and amount as rows are refused for 415 (2026-12-13)  # year as a filter, one request per year (territorial cuts)
 MEASURE_NAMES = {N: "count", "redditoSUM": "amount_meur", "tot_impSUM": "amount_meur", "Importo medio mensile": "mean_month_eur",
-                 "Importo medio mensile dell'integrazione": "mean_topup_month_eur", "Età media alla decorrenza": "mean_age_start",
-                 "Importo medio alla decorrenza (in euro)": "mean_month_eur"}
+                 "Importo medio mensile dell'integrazione": "mean_topup_month_eur", "Età media alla decorrenza": "mean_age_start", "Età media": "mean_age",
+                 "Importo medio alla decorrenza (in euro)": "mean_month_eur", "redtipoSUM": "amount_type_meur", "redaltroSUM": "amount_other_meur"}
 
 
 class RefusedTable(RuntimeError):

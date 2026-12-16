@@ -1,4 +1,5 @@
-"""Pension series (posts 07, 07.1, 07.2): ESSPROS spending and beneficiaries by type, the old-age spending decomposition, net against gross, and Casellario (INPS) summaries.
+"""Pension series (posts 07-07.4): ESSPROS spending and beneficiaries by type, the old-age spending decomposition, net against gross, and Casellario (INPS) summaries;
+for post 07.1 (notebook 45) also people aged 55+ by labour status, pensioners against people 65+, retirements by channel and age, the 55-64 employment event study, and the regions.
 
 Decomposition (ESSPROS old age = OLD + AOLD + PART; beneficiaries `OLD_TOT`, persons counted once):
     old-age spending / GDP = (beneficiaries / people 65+) x (people 65+ / population) x (spending per beneficiary / GDP per head)
@@ -95,3 +96,192 @@ AMOUNT_ORDER = ["Fino a 249", "250 - 499", "500 - 749", "750 - 999", "1000 - 124
 def amount_lower_bound(label: str) -> float:
     """Lower bound in EUR of a Casellario monthly amount class ("Fino a 249" -> 0, "1000 - 1249" -> 1000, "5000 ed oltre" -> 5000)."""
     return 0.0 if label.lower().startswith("fino") else float(label.split()[0])
+
+
+# --- Post 07.1 (notebook 45): who receives a pension -------------------------------------------------------------------------------
+
+CASELLARIO_SERIES = Path("data/external/casellario_pensioni_series.csv")
+EXIT_CHANNELS = Path("data/external/pension_exit_channels.csv")
+INPS = PROCESSED / "inps_pensioni.parquet"
+
+
+def lfs_status(d: pd.DataFrame) -> pd.DataFrame:
+    """People 55+ by labour status (LFS `lfsa_pganws`): one row per iso3, year, sex, age band, with the shares of the population employed, unemployed and inactive (%)."""
+    w = d[d.table == "lfs_status_55plus_ths"].pivot_table(index=["iso3", "year", "sex", "age"], columns="wstatus", values="value")
+    for c in ("EMP", "UNE", "INAC"):
+        w[f"{c.lower()}_pct"] = w[c] / w.POP * 100
+    return w.reset_index()
+
+
+def lfs_compare(st: pd.DataFrame, col: str, year: int, sex: str, age: str, ascending: bool = False) -> dict:
+    """`vs_others` for one status share (rank 1 = highest unless `ascending`)."""
+    g = st[(st.year == year) & (st.sex == sex) & (st.age == age)].set_index("iso3")[col]
+    return vs_others(g, ascending)
+
+
+def pensioners_series(ip: pd.DataFrame, path: Path = CASELLARIO_SERIES) -> pd.DataFrame:
+    """Pensioners (persons) and pension benefits at 31 December, all institutions (Casellario): Istat-INPS PDF editions to 2019 (latest edition of each year;
+    no 2020; benefits missing 2013-2017) and the INPS interactive tables from 2021, with benefits per pensioner."""
+    cs = pd.read_csv(path).drop_duplicates("year", keep="last").set_index("year")[["pensioners", "benefits"]]
+    new = pd.DataFrame({"pensioners": ip[ip.table == "benef_tipo_sesso"].groupby("year")["count"].sum(), "benefits": ip[ip.table == "prest_tipo_sesso"].groupby("year")["count"].sum()})
+    out = pd.concat([cs[cs.index < new.index.min()], new]).sort_index()
+    out["benefits_per_pensioner"] = out.benefits / out.pensioners
+    return out
+
+
+def pensioners_per_65(d: pd.DataFrame, panel: pd.DataFrame, spdepb: str = "TOTAL") -> pd.DataFrame:
+    """ESSPROS pension beneficiaries (persons, counted once within `spdepb`) per resident aged 65+, year x member (includes recipients under 65 and abroad)."""
+    b = beneficiaries_by_type(d)[spdepb].unstack("iso3")
+    pop, sh = (wide(panel, n, EU27_ISO3) for n in ("population", "wb_pop_65plus_pct"))
+    return (b / (pop * sh / 100)).dropna(how="all").reindex(columns=[c for c in EU27_ISO3 if c in b.columns])
+
+
+def awarded_by_channel(ip: pd.DataFrame) -> pd.DataFrame:
+    """INPS pensions awarded each year (osservatorio 376, year of award, 1997-2025): old-age and early (`Anticipate`) counts, mean ages, mean monthly amounts, early per 100 old-age."""
+    a = ip[ip.table == "liquidate_serie"].pivot_table(index="year", columns="sottocateg", values=["count", "mean_age", "mean_month_eur"])
+    out = pd.DataFrame({"old_age": a[("count", "Vecchiaia")], "early": a[("count", "Anticipate")], "age_old_age": a[("mean_age", "Vecchiaia")], "age_early": a[("mean_age", "Anticipate")],
+                        "eur_old_age": a[("mean_month_eur", "Vecchiaia")], "eur_early": a[("mean_month_eur", "Anticipate")]})
+    out["early_per_100_old_age"] = out.early / out.old_age * 100
+    return out
+
+
+def exit_channels(path: Path = EXIT_CHANNELS) -> pd.DataFrame:
+    """Hand-transcribed counts by start year: old age, early net of Quota 100, Quota 100 (UPB-INPS 2022, Tab. 4, 2018-2021) and Opzione donna (INPS flow reports, Tav. 3, 2020-2025)."""
+    return pd.read_csv(path).pivot(index="year", columns="channel", values="count")
+
+
+def _frame(panel: pd.DataFrame | None, indicator: str | pd.DataFrame) -> pd.DataFrame:
+    if isinstance(indicator, pd.DataFrame):
+        return indicator
+    assert panel is not None, "a panel indicator name needs the panel"
+    return wide(panel, indicator)
+
+
+def _deviations(w: pd.DataFrame, base: tuple[int, int], exclude: tuple[str, ...], min_years: int) -> pd.DataFrame:
+    units = [c for c in EU27_ISO3 if c not in exclude and w.get(c, pd.Series(dtype=float)).notna().sum() >= min_years]
+    return w[units] - w.loc[slice(*base), units].mean()
+
+
+def event_gaps(panel: pd.DataFrame | None, indicator: str | pd.DataFrame, window: tuple[int, int], base: tuple[int, int] = (2008, 2010), exclude: tuple[str, ...] = (), min_years: int = 16) -> dict:
+    """Notebook 19's design with any post window: for each member, the change of `indicator` (a panel name, or a year x iso3 frame) against its `base` mean minus the median change
+    of the other members, averaged over `window`; Italy's value, the median of the placebo values (controls without Italy) and Italy's rank (1 = largest rise).
+    Members in `exclude` leave the comparison."""
+    dev = _deviations(_frame(panel, indicator), base, exclude, min_years)
+    g = {u: float((dev[u] - dev.drop(columns=list({u, ITALY})).median(axis=1)).loc[slice(*window)].mean()) for u in dev.columns}  # Italy never in a placebo's controls (as notebook 19)
+    s = pd.Series(g)
+    return {"italy": s[ITALY], "placebo_median": float(s.drop(ITALY).median()), "rank": int(s.rank(ascending=False, method="min")[ITALY]), "n": len(s)}
+
+
+def event_path(panel: pd.DataFrame | None, indicator: str | pd.DataFrame, unit: str = ITALY, base: tuple[int, int] = (2008, 2010), exclude: tuple[str, ...] = (), min_years: int = 16) -> pd.Series:
+    """Yearly path of the same gap for one member (change against the base mean minus the median change of the other members, Italy excluded from a placebo's controls)."""
+    dev = _deviations(_frame(panel, indicator), base, exclude, min_years)
+    return dev[unit] - dev.drop(columns=list({unit, ITALY})).median(axis=1)
+
+
+def lfs_wide(st: pd.DataFrame, col: str, sex: str, age: str) -> pd.DataFrame:
+    """year x iso3 frame of one LFS status share, for `event_gaps` / `event_path`."""
+    return st[(st.sex == sex) & (st.age == age)].pivot(index="year", columns="iso3", values=col)
+
+
+# Regions and NUTS2 (2021) codes; kept here because core/it_regions.py is not in the public export (publish/manifest.toml, author's call 2026-11-28)
+REGION_NUTS2: dict[str, tuple[str, ...]] = {
+    "PIEMONTE": ("ITC1",), "VALLE D'AOSTA": ("ITC2",), "LIGURIA": ("ITC3",), "LOMBARDIA": ("ITC4",), "TRENTINO ALTO ADIGE": ("ITH1", "ITH2"), "VENETO": ("ITH3",),
+    "FRIULI VENEZIA GIULIA": ("ITH4",), "EMILIA ROMAGNA": ("ITH5",), "TOSCANA": ("ITI1",), "UMBRIA": ("ITI2",), "MARCHE": ("ITI3",), "LAZIO": ("ITI4",), "ABRUZZO": ("ITF1",),
+    "MOLISE": ("ITF2",), "CAMPANIA": ("ITF3",), "PUGLIA": ("ITF4",), "BASILICATA": ("ITF5",), "CALABRIA": ("ITF6",), "SICILIA": ("ITG1",), "SARDEGNA": ("ITG2",)}
+NUTS2_TO_REGION = {c: k for k, cs in REGION_NUTS2.items() for c in cs}
+
+
+def region_key(name: str) -> str | None:
+    """INPS and Casellario region labels ("Trentino-Alto-Adige", "EMILIA ROMAGNA", "FRIULI V.G.", "Valle d'Aosta/Vallee d'Aoste") -> a key of `REGION_NUTS2`; None for abroad and not allocable."""
+    key = str(name).split("/")[0].replace("-", " ").upper().strip()
+    key = {"FRIULI V.G.": "FRIULI VENEZIA GIULIA", "TRENTINO A.A.": "TRENTINO ALTO ADIGE"}.get(key, key)
+    return key if key in REGION_NUTS2 else None
+SOUTH = {"ABRUZZO", "MOLISE", "CAMPANIA", "PUGLIA", "BASILICATA", "CALABRIA", "SICILIA", "SARDEGNA"}  # Mezzogiorno (Istat)
+
+
+def regions(ip: pd.DataFrame, d: pd.DataFrame, year: int) -> pd.DataFrame:
+    """Per region in `year` (Casellario, region of residence; INPS in force and top-ups, region of the INPS office; Eurostat population 65+ and LFS employed, NUTS2 summed):
+    pensioners, pensioners per person 65+ and per employed person, benefits per employed person, mean pension income a month (gross yearly / 12),
+    shares of assistance and survivors' benefits, share of INPS pensions topped up to the minimum (totally, partially or frozen)."""
+    key = lambda df: df.assign(key=df.regione.map(region_key)).dropna(subset=["key"])  # drops abroad and not allocable
+    y = ip[ip.year == year]
+    b = key(y[y.table == "benef_regione_sesso"]).groupby("key")[["count", "amount_meur"]].sum()
+    pr = key(y[y.table == "prest_regione_tipo_sesso"]).pivot_table(index="key", columns="tipo", values="count", aggfunc="sum")
+    im = key(y[y.table == "integrate_minimo_regione"]).groupby("key")["count"].sum()
+    vg = key(y[y.table == "vigenti_serie_regione"]).groupby("key")["count"].sum()
+    r = d[d.table.isin(["nuts2_population_65plus", "nuts2_employed_ths"]) & (d.year == year) & d.geo.str.startswith("IT")]
+    r = r.assign(key=r.geo.map(NUTS2_TO_REGION)).pivot_table(index="key", columns="table", values="value", aggfunc="sum")
+    out = pd.DataFrame({"pensioners": b["count"], "pop65": r.nuts2_population_65plus, "employed": r.nuts2_employed_ths * 1e3, "benefits": pr.sum(axis=1)})
+    out["pensioners_per_65"] = out.pensioners / out.pop65
+    out["pensioners_per_employed"] = out.pensioners / out.employed
+    out["benefits_per_employed"] = out.benefits / out.employed
+    out["income_month_eur"] = b.amount_meur * 1e6 / b["count"] / 12
+    out["assistance_pct"] = pr["Assistenziale"] / out.benefits * 100
+    out["survivors_pct"] = pr["Superstiti"] / out.benefits * 100
+    out["topped_up_pct"] = im / vg * 100
+    out["south"] = out.index.isin(SOUTH)
+    return out
+
+
+# --- Post 07.1 (notebook 46): the cumulo of pensions --------------------------------------------------------------------------------
+
+CUMULO_SERIES = Path("data/external/casellario_cumulo_series.csv")
+CUMULO_TYPES = ("vecchiaia", "superstiti", "invalidita", "assistenza")  # INPS osservatori 415, 410, 414, 411
+
+
+def cumulo(ip: pd.DataFrame, kind: str, cut: str, year: int | None = None) -> pd.DataFrame:
+    """Casellario pensioners receiving pension type `kind`, split into "only this type" and "cumulo with other types", by `cut` (sesso, area, importo, regione, regione_sesso):
+    long frame with `cum` (bool), count and amounts in EUR million of this type, of the other types and in total. The survivors' table has no amount of its own type:
+    it is total minus other (only-survivors rows: total)."""
+    t = ip[ip.table == f"cumulo_{kind}_{cut}"]
+    if year is not None:
+        t = t[t.year == year]
+    t = t.assign(cum=t.tiposi.str.startswith("Cumulo"))
+    own = t.amount_meur - t.amount_other_meur.fillna(0)
+    return t.assign(amount_type_meur=t.amount_type_meur.where(t.amount_type_meur.notna() & (t.amount_type_meur > 0), own), amount_other_meur=t.amount_other_meur.fillna(0))
+
+
+def cumulo_summary(ip: pd.DataFrame, kind: str, by: str | list[str], cut: str | None = None, year: int | None = None) -> pd.DataFrame:
+    """Per group `by` (columns of the cut: sesso, zona, regione, imp): recipients, recipients in cumulo and their share (%), and the mean yearly amount (EUR) of this type and of the other types
+    for those in cumulo, and of this type for those with only this type. `cut` defaults to `by` (area for zona, regione_sesso for regione + sesso)."""
+    by = [by] if isinstance(by, str) else by
+    t = cumulo(ip, kind, cut or by[0], year)
+    if t.empty:
+        raise ValueError(f"no cumulo_{kind}_{cut or by[0]} rows for {year}")
+    g = t.groupby([*by, "cum"])[["count", "amount_type_meur", "amount_other_meur"]].sum().unstack("cum")
+    out = pd.DataFrame({"recipients": g[("count", False)] + g[("count", True)], "in_cumulo": g[("count", True)]})
+    out["cumulo_pct"] = out.in_cumulo / out.recipients * 100
+    out["eur_type_cumulo"] = g[("amount_type_meur", True)] * 1e6 / g[("count", True)]
+    out["eur_other_cumulo"] = g[("amount_other_meur", True)] * 1e6 / g[("count", True)]
+    out["eur_type_only"] = g[("amount_type_meur", False)] * 1e6 / g[("count", False)]
+    return out
+
+
+def cumulo_classes(ip: pd.DataFrame, kind: str, year: int) -> pd.DataFrame:
+    """Distribution (%) of recipients of `kind` by class of total pension income a month (gross yearly / 12, INPS classes in EUR), only this type against cumulo; INPS class order kept."""
+    t = cumulo(ip, kind, "importo", year)
+    g = t.groupby(["imp", "cum"], sort=False)["count"].sum().unstack("cum")
+    return (g / g.sum() * 100).rename(columns={False: "only", True: "cumulo"})
+
+
+def cumulo_series(path: Path = CUMULO_SERIES) -> pd.DataFrame:
+    """Hand-transcribed Istat-INPS shares (2008-2022): pensioners with one, two, three or more pensions, women among those with two, survivors with another type (year x measure)."""
+    return pd.read_csv(path).pivot(index="year", columns="measure", values="value")
+
+
+def type_overlap(d: pd.DataFrame, year: int, sex: str = "T") -> pd.DataFrame:
+    """ESSPROS, per member: pension types per pensioner ((old age + disability + survivors recipients) / persons with any pension; 1 = nobody combines types) and the share of
+    survivors' pension recipients who also receive an old-age pension ((OLD_TOT + SRV - OLD_SRV) / SRV, %)."""
+    b = beneficiaries_by_type(d, sex).xs(year)
+    return pd.DataFrame({"types_per_pensioner": (b.OLD_TOT + b.DIS_TOT + b.SRV) / b.TOTAL, "survivors_with_old_age_pct": (b.OLD_TOT + b.SRV - b.OLD_SRV) / b.SRV * 100})
+
+
+def per_person_vs_per_type(d: pd.DataFrame, panel: pd.DataFrame, year: int) -> pd.DataFrame:
+    """ESSPROS old age + survivors, per member, in % of GDP per head: spending per person receiving either (a person with both counts once, as in post 07) and spending per
+    type received ((OLD_TOT + SRV) in the denominator, as if nobody combined the two types); `types_per_person` is their ratio. The gap between the two is what the cumulo
+    of old-age and survivors' pensions adds to spending per pensioner."""
+    e, b = spending_by_type(d).xs(year), beneficiaries_by_type(d).xs(year)
+    gdp, pop = (wide(panel, n, EU27_ISO3).loc[year] for n in ("gdp_nominal_meur", "population"))
+    gdppc, spend = gdp * 1e6 / pop, (e.OLD_ALL + e.SRV) * 1e6
+    out = pd.DataFrame({"per_person_pct_gdppc": spend / b.OLD_SRV / gdppc * 100, "per_type_pct_gdppc": spend / (b.OLD_TOT + b.SRV) / gdppc * 100, "types_per_person": (b.OLD_TOT + b.SRV) / b.OLD_SRV})
+    return out.dropna()

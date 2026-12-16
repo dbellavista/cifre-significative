@@ -20,6 +20,7 @@ Un articolo per risultato; i numeri citati si ricalcolano con il codice di quest
 | Cifre significative (Italia) | [La regolamentazione dei mercati: nessuna conferma dai dati](https://danielebellavista.substack.com/p/la-regolamentazione-dei-mercati-nessuna) | `studies/italy_productivity/notebooks/35_regulation_productivity.ipynb` |
 | Significant Figures (Italy) | [Market regulation: the data do not back it up](https://danielebellavista.substack.com/p/market-regulation-the-data-do-not) | `studies/italy_productivity/notebooks/35_regulation_productivity.ipynb` |
 | Cifre significative (Italia) | [Compensi reali sotto il 2005, produttività ferma](https://danielebellavista.substack.com/p/compensi-reali-sotto-il-2005-produttivita) | `studies/italy_productivity/notebooks/05_education_labour.ipynb`, `17_wages_productivity.ipynb` |
+| Significant Figures (Italy) | [Real pay below 2005, productivity at a standstill](https://danielebellavista.substack.com/p/real-pay-below-2005-productivity) | `studies/italy_productivity/notebooks/05_education_labour.ipynb`, `17_wages_productivity.ipynb` |
 | Cifre significative (Italia) | [Il colpo dell'inflazione sui salari contrattuali: chi ha perso di più](https://danielebellavista.substack.com/p/il-colpo-dellinflazione-sui-salari) | `studies/italy_productivity/notebooks/39_contract_timing.ipynb` |
 | Cifre significative (Italia) | [Il divario occupazionale è un divario femminile](https://danielebellavista.substack.com/p/il-divario-occupazionale-e-un-divario) | `studies/italy_productivity/notebooks/11_wages_gender.ipynb`, `18_gender_childcare_tax.ipynb` |
 | Cifre significative (Italia) | [Spendiamo tanto in pensioni, e non solo perché siamo anziani](https://danielebellavista.substack.com/p/spendiamo-tanto-in-pensioni-e-non) | `studies/italy_productivity/notebooks/04_demography_pensions.ipynb`, `44_pension_spending.ipynb` |
@@ -32,6 +33,7 @@ Un articolo per risultato; i numeri citati si ricalcolano con il codice di quest
 | Cesena edition | [Perché Cesena cresce meno dei comuni vicini](https://danielebellavista.substack.com/p/perche-cesena-cresce-meno-dei-comuni) | `studies/cesena/notebooks/04_income_demography.ipynb` |
 | Significant Figures (Cesena) | [Why Cesena is growing less than its neighbouring towns](https://danielebellavista.substack.com/p/why-cesena-is-growing-less-than-its) | `studies/cesena/notebooks/04_income_demography.ipynb` |
 | Cesena edition | [Quanto spende Cesena, contando anche l'Unione](https://danielebellavista.substack.com/p/quanto-spende-cesena-contando-anche) | `studies/cesena/notebooks/01_fiscal_policy.ipynb` |
+| Significant Figures (Cesena) | [How much Cesena spends, counting its union of municipalities](https://danielebellavista.substack.com/p/how-much-cesena-spends-counting-its) | `studies/cesena/notebooks/01_fiscal_policy.ipynb` |
 | Cesena edition | [Cesena spende poco e offre molti servizi?](https://danielebellavista.substack.com/p/cesena-spende-poco-e-offre-molti) | `studies/cesena/notebooks/01_fiscal_policy.ipynb` |
 
 ## Cosa c'è

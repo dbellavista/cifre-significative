@@ -13,5 +13,7 @@ data/external/source/euklems/
 .obsidian
 *.swp
 reporting/node_modules/
+studies/*/publications/social/**/*.mp4
+studies/*/publications/social/**/tiktok_*_cover.png
 # Local secrets written by `elevenlabs onboard`
 /.env

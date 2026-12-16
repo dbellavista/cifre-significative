@@ -211,6 +211,11 @@ def build_cesena_all(out_dir: Path = PROCESSED_DIR) -> dict[str, Path]:
         istat_asia.load_areas().to_parquet(p_areas, index=False)
         paths["asia_areas"] = p_areas
 
+    if istat_asia.province_size_raw_path().exists():  # research track R1: the 30 municipalities of Forlì-Cesena, divisions 10, 78, 81
+        p_fc = out_dir / "asia_fc_sizes.parquet"
+        istat_asia.load_province_sizes().to_parquet(p_fc, index=False)
+        paths["asia_fc_sizes"] = p_fc
+
     # 4. OpenCoesione municipal projects (2014-2020)
     proj_raw = opencoesione_municipal.load_municipal_projects(cycle="2014-2020")
     proj_df = enrich_projects(proj_raw, demo_df=demo_df, base_year=2020)

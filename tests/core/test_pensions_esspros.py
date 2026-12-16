@@ -29,7 +29,7 @@ def test_processed_pension_table_is_consistent():
     df = pd.read_parquet(PROCESSED)
     dims = ["spdepb", "spdepm", "sex", "age", "wstatus"]  # kept dimensions of the multi-dimension tables (NaN elsewhere)
     assert not df.duplicated(["geo", "year", "table", *[c for c in dims if c in df]]).any()
-    simple = df[~df.table.isin(["pension_beneficiaries_by_type", "pension_spend_by_type_meur", "lfs_status_55plus_ths"])]
+    simple = df[~df.table.isin(["pension_beneficiaries_by_type", "pension_spend_by_type_meur", "lfs_status_55plus_ths"]) & ~df.table.str.startswith("nuts2_")]
     W = simple[simple.iso3 == "ITA"].pivot(index="year", columns="table", values="value")
     assert W.pension_beneficiaries.dropna().between(15e6, 17.5e6).all()  # Casellario INPS 2025: 16.4 million (Italy, persons)
     B = W[["pension_beneficiaries", "pension_beneficiaries_female"]].dropna()
@@ -43,3 +43,12 @@ def test_processed_pension_table_is_consistent():
     assert ((E.OLD + E.AOLD.fillna(0)) < E.TOTAL).dropna().all()
     L = df[(df.table == "lfs_status_55plus_ths") & (df.iso3 == "ITA") & (df.sex == "T") & (df.age == "Y55-64")].pivot(index="year", columns="wstatus", values="value").dropna()
     assert len(L) > 10 and ((L.EMP + L.UNE + L.INAC) / L.POP).between(0.98, 1.02).all()
+    R = df[df.table.str.startswith("nuts2_") & df.geo.str.startswith("IT")]
+    if len(R):  # 21 Italian NUTS2 regions (Trentino as two provinces), adding up to the national totals
+        assert R.geo.str.len().eq(4).all() and R.groupby("table").geo.nunique().eq(21).all()
+        emp = R[(R.table == "nuts2_employed_ths") & (R.year == 2024)].value.sum()
+        nat = df[(df.table == "lfs_status_55plus_ths") & (df.iso3 == "ITA")]
+        assert 23_000 < emp < 24_500  # Istat LFS 2024: about 23.9 million employed aged 15+
+        assert nat.empty or emp > nat[(nat.year == 2024) & (nat.sex == "T") & (nat.age == "Y55-64") & (nat.wstatus == "EMP")].value.sum()
+        o65 = R[(R.table == "nuts2_population_65plus") & (R.year == 2024)].value.sum()
+        assert 14.0e6 < o65 < 14.8e6  # Istat 1 January 2024: 14.36 million aged 65+

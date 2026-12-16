@@ -73,7 +73,7 @@ def load_snapshot() -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True).drop_duplicates()
 
 
-# Pension financing beyond the public pillar (pension posts 07-07.2) -> data/processed/pensions_oecd_private.parquet (side table, not the panel).
+# Pension financing beyond the public pillar (pension posts 07-07.4) -> data/processed/pensions_oecd_private.parquet (side table, not the panel).
 # name -> (agency,dataflow, SDMX key). Keys are narrow on purpose: unfiltered, these flows are 400-600 MB (the c[...] filters are ignored).
 SIDE_FLOWS = {
     # SOCX: old age and survivors (TP01), total cash + in kind, % of GDP, public (ES10) and mandatory + voluntary private (ES20_30); to 2021-2023

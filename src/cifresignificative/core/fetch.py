@@ -71,7 +71,7 @@ def _jobs() -> list[tuple[str, Callable[[bool], object]]]:
     jobs += [(i.name, lambda force, i=i: eurostat.fetch(i, force, raw_dir=eurostat.MIGRATION_DIR)) for i in EUROSTAT_MIGRATION]
     jobs += [(i.name, lambda force, i=i: eurostat.fetch(i, force, raw_dir=eurostat.INCOME_DIR)) for i in EUROSTAT_INCOME]
     jobs += [(i.name, lambda force, i=i: eurostat.fetch(i, force, raw_dir=eurostat.SELFEMP_DIR)) for i in EUROSTAT_SELFEMP]
-    jobs += [(i.name, lambda force, i=i: eurostat.fetch(i, force, raw_dir=eurostat.PENSIONS_DIR)) for i in EUROSTAT_PENSIONS]
+    jobs += [(i.name, lambda force, i=i: eurostat.fetch(i, force, regional=i.name.startswith("nuts2_"), raw_dir=eurostat.PENSIONS_DIR)) for i in EUROSTAT_PENSIONS]
     jobs += [(i.name, lambda force, i=i: eurostat.fetch(i, force, raw_dir=eurostat.SIZE_DIR)) for i in EUROSTAT_SIZE]
     jobs += [(i.name, lambda force, i=i: eurostat.fetch(i, force, raw_dir=eurostat.AI_DIR)) for i in EUROSTAT_AI]
     jobs += [(i.name, lambda force, i=i: eurostat.fetch(i, force, raw_dir=eurostat.MARKUP_DIR)) for i in EUROSTAT_MARKUP]

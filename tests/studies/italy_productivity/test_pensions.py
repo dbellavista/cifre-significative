@@ -59,3 +59,95 @@ def test_casellario_amount_shares_and_share_below():
     with pytest.raises(AssertionError):
         P.share_below(s.Maschi, 1100)
     assert P.amount_lower_bound("5000 ed oltre") == 5000 and P.amount_lower_bound("Fino a 249") == 0
+
+
+# --- notebook 45 (post 07.1) ---------------------------------------------------------------------------------------------------------
+
+def test_event_gaps_match_a_hand_computation():
+    years = list(range(2005, 2026))
+    # each member flat at its base level; Italy +6 from 2015, DEU +1, FRA -1 (ESP flat)
+    w = pd.DataFrame({c: [50.0] * len(years) for c in COUNTRIES}, index=years)
+    w.loc[2015:, "ITA"] += 6; w.loc[2015:, "DEU"] += 1; w.loc[2015:, "FRA"] -= 1
+    g = P.event_gaps(None, w, (2015, 2019), min_years=10)
+    assert g["italy"] == pytest.approx(6 - 0)  # median change of DEU, FRA, ESP = 0
+    assert g["rank"] == 1 and g["n"] == 4
+    # placebos never use Italy: DEU against median(FRA, ESP) = -0.5 -> +1.5; FRA against median(DEU, ESP) = 0.5 -> -1.5; ESP against median(DEU, FRA) = 0 -> 0
+    assert g["placebo_median"] == pytest.approx(0.0)
+    assert P.event_path(None, w, min_years=10).loc[2016] == pytest.approx(6.0)
+    assert P.event_gaps(None, w, (2015, 2019), exclude=("FRA",), min_years=10)["n"] == 3
+
+
+def test_awarded_by_channel_and_exit_channels(tmp_path):
+    ip = pd.DataFrame([{"table": "liquidate_serie", "year": 2019, "sottocateg": s, "count": n, "mean_age": a, "mean_month_eur": m}
+                       for s, n, a, m in [("Vecchiaia", 100.0, 67.0, 1000.0), ("Anticipate", 250.0, 62.0, 2000.0), ("Superstite da pensionato", 80.0, 75.0, 700.0)]])
+    a = P.awarded_by_channel(ip).loc[2019]
+    assert a.early_per_100_old_age == pytest.approx(250) and a.age_early == 62.0 and a.eur_old_age == 1000.0
+    x = P.exit_channels()  # the committed table: UPB-INPS Tab. 4 total and the Quota 100 years
+    assert x.loc[2019:2021, "quota100"].sum() == 374_432
+    tot = x.loc[2018:2021, ["vecchiaia", "anticipata_senza_quota100", "quota100"]].sum(axis=1)
+    assert tot.sum() == 1_955_587 and tot[2019] == 461_705  # Tab. 4 totals (2018-2021, and 2019)
+
+
+def test_regions_map_names_and_split_trentino():
+    ip = pd.DataFrame([
+        {"table": "benef_regione_sesso", "year": 2025, "regione": "Trentino-Alto-Adige", "count": 100.0, "amount_meur": 2.4},
+        {"table": "benef_regione_sesso", "year": 2025, "regione": "Estero", "count": 50.0, "amount_meur": 1.0},
+        {"table": "prest_regione_tipo_sesso", "year": 2025, "regione": "Trentino-Alto-Adige", "tipo": "Assistenziale", "count": 20.0},
+        {"table": "prest_regione_tipo_sesso", "year": 2025, "regione": "Trentino-Alto-Adige", "tipo": "Superstiti", "count": 30.0},
+        {"table": "prest_regione_tipo_sesso", "year": 2025, "regione": "Trentino-Alto-Adige", "tipo": "Vecchiaia", "count": 90.0},
+        {"table": "integrate_minimo_regione", "year": 2025, "regione": "TRENTINO-ALTO-ADIGE", "count": 9.0},
+        {"table": "vigenti_serie_regione", "year": 2025, "regione": "TRENTINO A.A.", "count": 90.0}])
+    e = pd.DataFrame([{"table": t, "year": 2025, "geo": g, "value": v} for t, g, v in
+                      [("nuts2_population_65plus", "ITH1", 40.0), ("nuts2_population_65plus", "ITH2", 50.0), ("nuts2_employed_ths", "ITH1", 0.1), ("nuts2_employed_ths", "ITH2", 0.1)]])
+    r = P.regions(ip, e, 2025)
+    assert list(r.index) == ["TRENTINO ALTO ADIGE"]  # abroad dropped
+    t = r.iloc[0]
+    assert t.pop65 == 90 and t.employed == 200 and t.pensioners_per_employed == pytest.approx(0.5)
+    assert t.income_month_eur == pytest.approx(2.4e6 / 100 / 12) and t.assistance_pct == pytest.approx(20 / 140 * 100) and t.topped_up_pct == pytest.approx(10)
+    assert not t.south
+
+
+def _cumulo_rows():
+    rows = []
+    for sex, only, cum in (("Femmine", (100, 2.0, None), (50, 0.5, 0.75)), ("Maschi", (300, 9.0, None), (100, 2.0, 1.0))):
+        rows.append({"table": "cumulo_vecchiaia_sesso", "year": 2025, "sesso": sex, "tiposi": "Una o piu' pensioni di vecchiaia", "count": only[0], "amount_type_meur": only[1], "amount_other_meur": only[2], "amount_meur": only[1]})
+        rows.append({"table": "cumulo_vecchiaia_sesso", "year": 2025, "sesso": sex, "tiposi": "Cumulo con altri tipi di pensione", "count": cum[0], "amount_type_meur": cum[1], "amount_other_meur": cum[2], "amount_meur": cum[1] + cum[2]})
+    # survivors: no amount of the type itself (osservatorio 410), so it is total minus other
+    rows.append({"table": "cumulo_superstiti_sesso", "year": 2025, "sesso": "Femmine", "tiposi": "Una o piu' pensioni ai superstiti", "count": 10, "amount_type_meur": np.nan, "amount_other_meur": np.nan, "amount_meur": 0.1})
+    rows.append({"table": "cumulo_superstiti_sesso", "year": 2025, "sesso": "Femmine", "tiposi": "Cumulo con altri tipi di pensione", "count": 20, "amount_type_meur": np.nan, "amount_other_meur": 0.3, "amount_meur": 0.5})
+    return pd.DataFrame(rows)
+
+
+def test_cumulo_summary_shares_and_amounts():
+    s = P.cumulo_summary(_cumulo_rows(), "vecchiaia", "sesso", year=2025)
+    assert s.loc["Femmine", "cumulo_pct"] == pytest.approx(50 / 150 * 100) and s.loc["Maschi", "recipients"] == 400
+    assert s.loc["Femmine", "eur_type_only"] == pytest.approx(20_000) and s.loc["Femmine", "eur_type_cumulo"] == pytest.approx(10_000) and s.loc["Femmine", "eur_other_cumulo"] == pytest.approx(15_000)
+    sv = P.cumulo_summary(_cumulo_rows(), "superstiti", "sesso", year=2025)
+    assert sv.loc["Femmine", "eur_type_only"] == pytest.approx(10_000) and sv.loc["Femmine", "eur_type_cumulo"] == pytest.approx(10_000) and sv.loc["Femmine", "eur_other_cumulo"] == pytest.approx(15_000)
+    with pytest.raises(ValueError):
+        P.cumulo_summary(_cumulo_rows(), "vecchiaia", "zona", year=2025)  # no such cut: area is the cut name
+
+
+def test_cumulo_series_committed_table():
+    h = P.cumulo_series()
+    assert h.loc[2008, "one_pct"] == 67.6 and h.loc[2022, "two_pct"] == 24.2
+    full = h.dropna(subset=["one_pct", "two_pct", "three_plus_pct"])
+    assert ((full.one_pct + full.two_pct + full.three_plus_pct - 100).abs() <= 0.15).all()  # rounding in the source text
+
+
+def test_type_overlap_counts_types_once(monkeypatch):
+    idx = pd.MultiIndex.from_product([[2024], ["ITA"]], names=["year", "iso3"])
+    b = pd.DataFrame({"OLD_TOT": [10.0], "DIS_TOT": [2.0], "SRV": [4.0], "OLD_SRV": [11.0], "TOTAL": [13.0]}, index=idx)
+    monkeypatch.setattr(P, "beneficiaries_by_type", lambda d, sex: b)
+    o = P.type_overlap(pd.DataFrame(), 2024)
+    assert o.loc["ITA", "types_per_pensioner"] == pytest.approx(16 / 13) and o.loc["ITA", "survivors_with_old_age_pct"] == pytest.approx(75.0)
+
+
+def test_per_person_vs_per_type_splits_the_cumulo():
+    srv = pd.DataFrame([{"iso3": c, "year": 2024, "table": "pension_beneficiaries_by_type", "spdepb": "SRV", "spdepm": np.nan, "sex": "T", "value": v * 1000}
+                        for c, v in {"ITA": 4.0, "DEU": 3.0, "FRA": 4.0, "ESP": 2.0}.items()])
+    o = P.per_person_vs_per_type(pd.concat([_esspros(), srv]), _panel(), 2024)
+    gdppc = 2000e6 / 60e3
+    assert o.loc["ITA", "per_person_pct_gdppc"] == pytest.approx(260e6 / 10000 / gdppc * 100)  # old age 220 + survivors 40, 10 000 persons with either
+    assert o.loc["ITA", "per_type_pct_gdppc"] == pytest.approx(260e6 / 12000 / gdppc * 100)  # 8000 old-age + 4000 survivors' recipients
+    assert o.loc["ITA", "types_per_person"] == pytest.approx(1.2) and np.allclose(o.per_person_pct_gdppc / o.per_type_pct_gdppc, o.types_per_person)
