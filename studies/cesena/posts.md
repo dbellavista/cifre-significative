@@ -9,5 +9,7 @@ Posts of the Substack series *Cifre Significative* (Italian) and *Significant Fi
 | 02 | Perché Cesena cresce meno dei comuni vicini | [**22 Nov 2026**](https://danielebellavista.substack.com/p/perche-cesena-cresce-meno-dei-comuni) | [6 Dec 2026](https://danielebellavista.substack.com/p/why-cesena-is-growing-less-than-its) |
 | 01-bis | Più part-time o stipendi più bassi? | [**29 Nov 2026**](https://danielebellavista.substack.com/p/piu-part-time-o-stipendi-piu-bassi) | [29 Nov 2026](https://danielebellavista.substack.com/p/more-part-time-work-or-lower-pay) |
 | 03 | Quanto spende Cesena, contando anche l'Unione | [**6 Dec 2026**](https://danielebellavista.substack.com/p/quanto-spende-cesena-contando-anche) | not yet |
+| 04 | Cesena spende poco e offre molti servizi? | [**13 Dec 2026**](https://danielebellavista.substack.com/p/cesena-spende-poco-e-offre-molti) | not yet |
+| 05 | Quanto cresce il lavoro a Cesena? Dipende da tre settori | [**17 Dec 2026**](https://danielebellavista.substack.com/p/quanto-cresce-il-lavoro-a-cesena) | not yet |
 
 Update this table whenever a post (or its English edition) goes out.
