@@ -151,3 +151,38 @@ def test_per_person_vs_per_type_splits_the_cumulo():
     assert o.loc["ITA", "per_person_pct_gdppc"] == pytest.approx(260e6 / 10000 / gdppc * 100)  # old age 220 + survivors 40, 10 000 persons with either
     assert o.loc["ITA", "per_type_pct_gdppc"] == pytest.approx(260e6 / 12000 / gdppc * 100)  # 8000 old-age + 4000 survivors' recipients
     assert o.loc["ITA", "types_per_person"] == pytest.approx(1.2) and np.allclose(o.per_person_pct_gdppc / o.per_type_pct_gdppc, o.types_per_person)
+
+
+def _income_rows() -> pd.DataFrame:
+    # 100 people: 20 below 250, 30 in 250-499, 40 in 500-749, 10 at 5000 or more (amounts in EUR million a year)
+    imp = ["Fino a 249", "250 - 499", "500 - 749", "5000 ed oltre"]
+    return pd.DataFrame({"table": "benef_importo", "year": 2025, "sesso": "Femmine", "imp": imp, "count": [20.0, 30.0, 40.0, 10.0], "amount_meur": [12e-6 * 20, 36e-6 * 20, 60e-6 * 40, 720e-6 * 10]})
+
+
+def test_class_percentile_interpolates_within_the_class():
+    c = _income_rows().set_index("imp")["count"]
+    assert P.class_percentile(c, 0.2) == pytest.approx(250.0)  # exactly at the end of the first class
+    assert P.class_percentile(c, 0.5) == pytest.approx(250 + 30 / 30 * 250)  # cum 0.2 -> 0.5 spans the 250-499 class
+    assert P.class_percentile(c, 0.7) == pytest.approx(500 + 0.2 / 0.4 * 250)
+    assert P.class_of_percentile(c, 0.7) == "500 - 749"
+    with pytest.raises(ValueError):
+        P.class_percentile(c, 0.95)
+
+
+def test_income_summary_and_mean_income():
+    t = _income_rows()
+    s = P.income_summary(t, "sesso").loc["Femmine"]
+    assert s.pensioners == 100
+    assert s.mean_month == pytest.approx((12 * 20 + 36 * 20 + 60 * 40 + 720 * 10) / 100 / 12)
+    assert s.below_750_pct == pytest.approx(90.0) and s.below_1000_pct == pytest.approx(90.0) and s.from_3000_pct == pytest.approx(10.0)
+    assert s.income_from_3000_pct == pytest.approx(7200 / (240 + 720 + 2400 + 7200) * 100)
+    m = P.mean_income(t.assign(table="benef_eta"), "benef_eta", "sesso", year=2025)
+    assert m.loc["Femmine", "mean_month"] == pytest.approx(s.mean_month)
+    b = P.income_by_sex(t)
+    assert set(b.index.get_level_values("sesso")) == {"Femmine", "Totale"}
+
+
+def test_to_real_rebases_to_the_base_year():
+    v = pd.Series([100.0, 120.0], index=pd.Index([2021, 2025], name="year"))
+    d = pd.Series({2021: 1.0, 2025: 1.2})
+    assert P.to_real(v, 2025, d).tolist() == pytest.approx([120.0, 120.0])

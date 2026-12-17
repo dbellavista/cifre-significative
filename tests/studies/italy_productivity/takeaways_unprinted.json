@@ -133,5 +133,8 @@
  },
  "46": {
   "07.1": "post number in the title, not a figure"
+ },
+ "47": {
+  "07.1": "post number in a cross-reference, not a figure"
  }
 }

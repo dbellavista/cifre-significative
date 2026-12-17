@@ -285,3 +285,80 @@ def per_person_vs_per_type(d: pd.DataFrame, panel: pd.DataFrame, year: int) -> p
     gdppc, spend = gdp * 1e6 / pop, (e.OLD_ALL + e.SRV) * 1e6
     out = pd.DataFrame({"per_person_pct_gdppc": spend / b.OLD_SRV / gdppc * 100, "per_type_pct_gdppc": spend / (b.OLD_TOT + b.SRV) / gdppc * 100, "types_per_person": (b.OLD_TOT + b.SRV) / b.OLD_SRV})
     return out.dropna()
+
+
+# --- Post 07.2 (notebook 47): monthly pension income -------------------------------------------------------------------------------
+# Casellario tables of pensioners (persons) by class of total gross pension income a month (yearly / 12): `benef_importo` (sex, 2021-2025),
+# `benef_area_importo_sesso` (area and sex, 2025), `benef_eta` (age and sex, counts and amounts), `benef_regione_sesso`, `benef_tipo_sesso`.
+
+def class_bounds(labels: pd.Index | list[str]) -> pd.DataFrame:
+    """Lower and upper bound (EUR a month) of each Casellario class; the top class ("5000 ed oltre") is open (upper = NaN)."""
+    def upper(label: str) -> float:
+        return np.nan if "oltre" in label else float(label.split()[-1]) + 1  # "500 - 749" -> 750, "Fino a 249" -> 250
+    b = pd.DataFrame({"lo": [amount_lower_bound(c) for c in labels], "hi": [upper(c) for c in labels]}, index=list(labels))
+    return b.sort_values("lo")
+
+
+def class_percentile(counts: pd.Series, q: float) -> float:
+    """Percentile `q` (0-1) of pension income a month from counts per class (index = Casellario labels), linear within the class it falls in.
+    Raises if it falls in the open top class."""
+    b = class_bounds(counts.index)
+    c = counts.reindex(b.index).astype(float)
+    cum = c.cumsum() / c.sum()
+    i = int(np.searchsorted(cum.to_numpy(), q))
+    prev = cum.iloc[i - 1] if i else 0.0
+    lo, hi = b.lo.iloc[i], b.hi.iloc[i]
+    if np.isnan(hi):
+        raise ValueError(f"percentile {q} falls in the open top class")
+    return float(lo + (q - prev) / (cum.iloc[i] - prev) * (hi - lo))
+
+
+def class_of_percentile(counts: pd.Series, q: float) -> str:
+    """Label of the class that contains percentile `q` (bounds of the interpolated value: the class is exact, the point inside it is not)."""
+    b = class_bounds(counts.index)
+    cum = counts.reindex(b.index).astype(float).cumsum() / counts.sum()
+    return str(b.index[int(np.searchsorted(cum.to_numpy(), q))])
+
+
+INCOME_QS = {"p10": 0.10, "p25": 0.25, "median": 0.50, "p75": 0.75, "p90": 0.90}
+
+
+def income_summary(t: pd.DataFrame, by: str | list[str]) -> pd.DataFrame:
+    """Per group `by` of a Casellario table with classes (`imp`, `count`, `amount_meur`): pensioners, mean income a month (EUR, yearly / 12),
+    interpolated percentiles (`INCOME_QS`), class holding the median, shares below 750 and 1000 and at or above 3000 EUR a month (%),
+    and share of total pension income going to those at or above 3000 (%)."""
+    by = [by] if isinstance(by, str) else by
+    rows = []
+    for key, g in t.groupby(by):
+        c = g.groupby("imp")["count"].sum()
+        a = g.groupby("imp")["amount_meur"].sum()
+        lo = pd.Series([amount_lower_bound(x) for x in c.index], index=c.index)
+        r = dict(zip(by, key if isinstance(key, tuple) else (key,), strict=True))
+        r |= {"pensioners": c.sum(), "mean_month": a.sum() * 1e6 / c.sum() / 12}
+        r |= {k: class_percentile(c, q) for k, q in INCOME_QS.items()}
+        r |= {"median_class": class_of_percentile(c, 0.5), "below_750_pct": c[lo < 750].sum() / c.sum() * 100, "below_1000_pct": c[lo < 1000].sum() / c.sum() * 100,
+              "from_3000_pct": c[lo >= 3000].sum() / c.sum() * 100, "income_from_3000_pct": a[lo >= 3000].sum() / a.sum() * 100}
+        rows.append(r)
+    return pd.DataFrame(rows).set_index(by)
+
+
+def income_by_sex(ip: pd.DataFrame) -> pd.DataFrame:
+    """`income_summary` of `benef_importo` by year and sex, plus a "Totale" sex for both together."""
+    t = ip[ip.table == "benef_importo"]
+    return pd.concat([income_summary(t, ["year", "sesso"]), income_summary(t.assign(sesso="Totale"), ["year", "sesso"])]).sort_index()
+
+
+def mean_income(ip: pd.DataFrame, table: str, by: str | list[str], year: int | None = None) -> pd.DataFrame:
+    """Pensioners and mean pension income a month (EUR, yearly / 12) per group of a Casellario table without classes (benef_eta, benef_regione_sesso, benef_tipo_sesso)."""
+    t = ip[ip.table == table]
+    if year is not None:
+        t = t[t.year == year]
+    g = t.groupby(by, sort=False)[["count", "amount_meur"]].sum()
+    return g.assign(mean_month=g.amount_meur * 1e6 / g["count"] / 12).rename(columns={"count": "pensioners"})[["pensioners", "mean_month"]]
+
+
+def to_real(values: pd.DataFrame | pd.Series, base_year: int, deflator: pd.Series) -> pd.DataFrame | pd.Series:
+    """Rows indexed by year (first level) in EUR of `base_year`: values x deflator[base] / deflator[year]."""
+    years = values.index.get_level_values(0)
+    f = (deflator.loc[base_year] / deflator.reindex(years)).to_numpy()
+    return values.mul(f, axis=0)

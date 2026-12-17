@@ -2,7 +2,7 @@
 
 Figures are drawn for a phone screen (narrow, large text, few labels); see apply_mobile_style.
 
-Usage: uv run python scripts/publication_figures.py [00 ... 07.1]   -> figures/NN_name.png; the numbers quoted in
+Usage: uv run python scripts/publication_figures.py [00 ... 07.2]   -> figures/NN_name.png; the numbers quoted in
 the post are printed so they can be re-checked against the notebooks before publishing.
 Add --lang en for published posts 00-05; --out PATH overrides the figure directory.
 """
@@ -1366,13 +1366,124 @@ def cover071(d: dict) -> None:
     _cover("07_1", "Pensioni: chi ne riceve più d'una", f"Pensionati di vecchiaia che ricevono anche un altro tipo di pensione, {Y071}", [("Donne", w, ITALY_C), ("Uomini", m, EU_C)], lambda v: f"{_r1(v)}%", w)
 
 
+# --- Post 07.2: monthly pension income (notebook 47) ---------------------------------------------------------------------------------
+Y072, Y072_0 = 2025, 2021
+SEXI = {"Femmine": "donne", "Maschi": "uomini"}
+
+
+def data072() -> dict:
+    """Post 07.2: Casellario pensioners by class of pension income, age, type, area and region (`inps_pensioni.parquet`); Italian HICP for real values."""
+    from cifresignificative.core.deflators import italy_deflator
+    return {"ip": pd.read_parquet(PEN.INPS), "defl": italy_deflator(2020)}
+
+
+def _macro072(ip: pd.DataFrame) -> pd.DataFrame:
+    t = ip[ip.table == "benef_area_importo_sesso"]
+    m = t.assign(zona=t.zona.map({"Nord ovest": "Centro-Nord", "Nord est": "Centro-Nord", "Centro": "Centro-Nord", "Sud": "Mezzogiorno", "Isole": "Mezzogiorno", "Estero": "Estero"}))
+    return pd.concat([PEN.income_summary(m, ["zona", "sesso"]), PEN.income_summary(m.assign(sesso="Totale"), ["zona", "sesso"])]).sort_index()
+
+
+def _regions072(ip: pd.DataFrame) -> pd.DataFrame:
+    r = PEN.mean_income(ip, "benef_regione_sesso", ["regione", "sesso"], year=Y072).mean_month.unstack("sesso"); r.index = r.index.map(PEN.region_key); r = r[r.index.notna()]
+    return r.assign(gap_pct=(1 - r.Femmine / r.Maschi) * 100, south=r.index.isin(PEN.SOUTH))
+
+
+def checks072(d: dict) -> None:
+    """Numbers of the text: distribution by sex, area, type, regions, real change and the real-threshold check (notebook 47 prints the same)."""
+    ip, defl = d["ip"], d["defl"]; S = PEN.income_by_sex(ip)
+    for s in ("Femmine", "Maschi", "Totale"):
+        r = S.loc[(Y072, s)]
+        print(f"07.2 {s} {Y072}: {r.pensioners:,.0f}, mean {r.mean_month:.1f} (x12 = {r.mean_month * 12:,.0f} a year), median {r['median']:.0f} ({r.median_class}), p75 {r.p75:.0f}, p90 {r.p90:.0f}; <750 {r.below_750_pct:.1f}, <1000 {r.below_1000_pct:.1f}, 3000+ {r.from_3000_pct:.1f} (income {r.income_from_3000_pct:.1f})")
+    w, m = S.loc[(Y072, "Femmine")], S.loc[(Y072, "Maschi")]; print(f"07.2 women/men mean {w.mean_month / m.mean_month:.3f}, median {w['median'] / m['median']:.3f}; women share {w.pensioners / (w.pensioners + m.pensioners) * 100:.1f}%, among <1000 {w.pensioners * w.below_1000_pct / (w.pensioners * w.below_1000_pct + m.pensioners * m.below_1000_pct) * 100:.1f}%")
+    A = PEN.mean_income(ip, "benef_eta", ["eta", "sesso"], year=Y072); a = A.mean_month.unstack("sesso"); n = A.pensioners.unstack("sesso")
+    print("07.2 age ratio women/men:", (a.Femmine / a.Maschi).round(3).iloc[11:].to_dict(), "| women 85+ share:", round(n.loc[["85 - 89", "90 - 94", "95 ed oltre"], "Femmine"].sum() / n.loc[["85 - 89", "90 - 94", "95 ed oltre"]].sum().sum() * 100, 1))
+    for k in PEN.CUMULO_TYPES:
+        c = PEN.cumulo_summary(ip, k, "sesso", year=Y072); print(f"07.2 {k}: only, a month {(c.eur_type_only / 12).round(0).to_dict()}; cumulo total {((c.eur_type_cumulo + c.eur_other_cumulo) / 12).round(0).to_dict()}, own {(c.eur_type_cumulo / 12).round(0).to_dict()}")
+    M = _macro072(ip); print("07.2 areas:", M[["pensioners", "mean_month", "median", "below_1000_pct", "from_3000_pct"]].round(1).to_dict("index"))
+    R = _regions072(ip); print(f"07.2 regions women {R.Femmine.min():.0f} ({R.Femmine.idxmin()}) - {R.Femmine.max():.0f} ({R.Femmine.idxmax()}); men {R.Maschi.min():.0f} ({R.Maschi.idxmin()}) - {R.Maschi.max():.0f} ({R.Maschi.idxmax()}); gap {R.gap_pct.min():.1f} ({R.gap_pct.idxmin()}) - {R.gap_pct.max():.1f} ({R.gap_pct.idxmax()}); south in bottom 8 women {R.Femmine.nsmallest(8).index.isin(PEN.SOUTH).sum()}")
+    RL = PEN.to_real(S[["mean_month"]], Y072, defl).mean_month.unstack("sesso"); print("07.2 real mean (EUR 2025):", RL.round(0).to_dict("index"), "| change %:", ((RL.loc[Y072] / RL.loc[Y072_0] - 1) * 100).round(1).to_dict(), "| 2022:", ((RL.loc[2022] / RL.loc[Y072_0] - 1) * 100).round(1).to_dict())
+    print("07.2 HICP % a year:", (defl.pct_change() * 100).loc[Y072_0:Y072].round(1).to_dict(), "| 2021-2025:", round((defl.loc[Y072] / defl.loc[Y072_0] - 1) * 100, 1))
+    b = ip[ip.table == "benef_importo"]
+    for s in ("Femmine", "Maschi", None):
+        g = b if s is None else b[b.sesso == s]; lo = g.imp.map(PEN.amount_lower_bound)
+        print(f"07.2 real threshold {s}: {Y072_0} >= 2500 ({2500 * defl.loc[Y072] / defl.loc[Y072_0]:.0f} of {Y072}) {g[(g.year == Y072_0) & (lo >= 2500)]['count'].sum() / g[g.year == Y072_0]['count'].sum() * 100:.1f}%, {Y072} >= 3000 {g[(g.year == Y072) & (lo >= 3000)]['count'].sum() / g[g.year == Y072]['count'].sum() * 100:.1f}%")
+
+
+def fig072_classes(d: dict) -> None:
+    """Pensioners by class of pension income a month (gross yearly / 12), women and men, Y072, INPS classes grouped as in 07.1."""
+    sh = PEN.casellario_amount_shares(d["ip"][d["ip"].table == "benef_importo"], Y072); cut = [0] + [g[1] for g in GROUPS071]
+    g = pd.DataFrame({lab: sh.iloc[a:b].sum() for (lab, _), a, b in zip(GROUPS071, cut[:-1], cut[1:], strict=True)}).T
+    assert abs(g.sum() - 100).max() < 1e-6; print("07.2 classes grouped, %:", g.round(1).to_dict())
+    fig, ax = plt.subplots(figsize=(5.4, 3.7)); xx = np.arange(len(g))
+    for dx, s, col in ((-0.2, "Femmine", ITALY_C), (0.2, "Maschi", EU_C)):
+        ax.bar(xx + dx, g[s], 0.4, color=col)
+        for x_, v in zip(xx, g[s], strict=True): ax.text(float(x_ + dx), float(v) + 0.6, f"{v:.0f}", ha="center", fontsize=10, color=col, fontweight="bold")
+    ax.set_xticks(xx, [lab for lab, _ in GROUPS071], fontsize=10); ax.set(ylim=(0, 32), ylabel="% dei pensionati", xlabel=f"reddito da pensione al mese, euro lordi, {Y072}")
+    ax.text(-0.4, 29.5, "donne", color=ITALY_C, fontsize=11, fontweight="bold"); ax.text(0.6, 29.5, "uomini", color=EU_C, fontsize=11, fontweight="bold")
+    ax.set_title("Quanto ricevono al mese i pensionati", fontsize=12.5); fig.tight_layout(); save(fig, "07_2_classi")
+
+
+def fig072_age(d: dict) -> None:
+    """Mean pension income a month by age band from 55, women and men, Y072."""
+    a = PEN.mean_income(d["ip"], "benef_eta", ["eta", "sesso"], year=Y072).mean_month.unstack("sesso").iloc[11:]
+    fig, ax = plt.subplots(figsize=(5.4, 3.6)); xx = np.arange(len(a))
+    for s, col in (("Femmine", ITALY_C), ("Maschi", EU_C)):
+        ax.plot(xx, a[s], color=col, lw=2.6, marker="o", ms=5); ax.text(xx[-1] + 0.25, a[s].iloc[-1], SEXI[s], color=col, fontsize=11, fontweight="bold", va="center")
+    ax.set_xticks(xx, [c.replace(" ed oltre", "+").replace(" - ", "-") for c in a.index], rotation=45, fontsize=10)
+    ax.set(ylim=(0, 2800), xlim=(-0.4, len(a) + 0.9), ylabel="euro lordi al mese", xlabel=f"età, {Y072}")
+    ax.set_title("Il divario si apre con la pensione e resta", fontsize=12.5); fig.tight_layout(); save(fig, "07_2_eta")
+
+
+def fig072_types(d: dict) -> None:
+    """Mean pension income a month of people with only one type, women and men, Y072."""
+    rows = {k: PEN.cumulo_summary(d["ip"], k, "sesso", year=Y072).eur_type_only / 12 for k in PEN.CUMULO_TYPES}
+    fig, ax = plt.subplots(figsize=(5.4, 4.0)); yy = np.arange(len(rows))[::-1]
+    for y_, (k, v) in zip(yy, rows.items(), strict=True):
+        for dy, s, col in ((0.19, "Femmine", ITALY_C), (-0.19, "Maschi", EU_C)):
+            ax.barh(y_ + dy, v[s], 0.36, color=col); ax.text(float(v[s]) + 30, float(y_ + dy), f"{v[s]:.0f}", va="center", fontsize=11, color=col, fontweight="bold")
+    ax.set_yticks(yy, [LAB071[k] for k in rows]); ax.set(xlim=(0, 3000), xlabel=f"euro lordi al mese, solo quel tipo, {Y072}"); ax.grid(axis="y", visible=False)
+    from matplotlib.patches import Patch
+    ax.legend(handles=[Patch(color=ITALY_C, label="donne"), Patch(color=EU_C, label="uomini")], loc="lower right", frameon=False)
+    ax.set_title("Con un solo tipo di pensione", fontsize=12.5); fig.tight_layout(); save(fig, "07_2_tipi")
+
+
+def fig072_regions(d: dict) -> None:
+    """Mean pension income a month by region of residence, women and men, Y072; Mezzogiorno labels in bold (said in the caption)."""
+    r = _regions072(d["ip"]).sort_values("Femmine")
+    fig, ax = plt.subplots(figsize=(5.4, 6.4)); yy = np.arange(len(r))
+    ax.hlines(yy, r.Femmine, r.Maschi, color="#c9ced6", lw=2.4, zorder=1); ax.scatter(r.Femmine, yy, s=60, color=ITALY_C, zorder=3); ax.scatter(r.Maschi, yy, s=60, color=EU_C, zorder=3)
+    ax.set_yticks(yy, [_reg(k) for k in r.index], fontsize=10.5)
+    for t, k in zip(ax.get_yticklabels(), r.index, strict=True): t.set_fontweight("bold" if k in PEN.SOUTH else "normal")
+    for col, lab, c in (("Femmine", "donne", ITALY_C), ("Maschi", "uomini", EU_C)):
+        ax.text(r[col].iloc[-1], len(r) - 0.2, lab, color=c, fontsize=11, fontweight="bold", ha="center", va="bottom")
+    ax.set(xlim=(1200, 2600), xlabel=f"euro lordi al mese, media, {Y072}"); ax.set_ylim(-0.7, len(r) + 0.9); ax.grid(axis="y", visible=False)
+    ax.set_title("Reddito da pensione medio\nper regione", fontsize=12.5); fig.tight_layout(); save(fig, "07_2_regioni")
+
+
+def fig072_real(d: dict) -> None:
+    """Mean pension income a month in euro of Y072 (HICP), women and men, Y072_0-Y072, index Y072_0 = 100."""
+    S = PEN.income_by_sex(d["ip"]); RL = PEN.to_real(S[["mean_month"]], Y072, d["defl"]).mean_month.unstack("sesso"); idx = RL / RL.loc[Y072_0] * 100
+    print("07.2 real index:", idx.round(1).to_dict())
+    fig, ax = plt.subplots(figsize=(5.4, 3.5))
+    for s, col in (("Femmine", ITALY_C), ("Maschi", EU_C)):
+        ax.plot(idx.index, idx[s], color=col, lw=2.6, marker="o", ms=6); ax.text(Y072 + 0.15, idx.loc[Y072, s] + (0.5 if s == "Femmine" else 0), f"{SEXI[s]}\n{_r1(idx.loc[Y072, s])}", color=col, fontsize=11, fontweight="bold", va="center")
+    ax.axhline(100, color=INK2, lw=0.9, ls=":"); ax.set_xticks(list(idx.index)); ax.set(ylim=(92, 102.5), xlim=(Y072_0 - 0.3, Y072 + 1.1), ylabel=f"{Y072_0} = 100")
+    ax.set_title("Reddito da pensione medio, tolta l'inflazione", fontsize=12.5); fig.tight_layout(); save(fig, "07_2_reale")
+
+
+def cover072(d: dict) -> None:
+    """Share/preview image 1200x630: mean gross pension income a month, women and men, Y072."""
+    S = PEN.income_by_sex(d["ip"]); w, m = S.loc[(Y072, "Femmine"), "mean_month"], S.loc[(Y072, "Maschi"), "mean_month"]; print(f"07.2 cover: women {w:.0f}, men {m:.0f}")
+    _cover("07_2", "Pensioni: quanto si riceve al mese", f"Reddito da pensione medio, euro lordi al mese, {Y072}", [("Donne", w, ITALY_C), ("Uomini", m, EU_C)], lambda v: f"{v:.0f} €", m)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("posts", nargs="*", choices=["00", "01", "02", "03", "04", "05", "06", "07", "07.1"])
+    parser.add_argument("posts", nargs="*", choices=["00", "01", "02", "03", "04", "05", "06", "07", "07.1", "07.2"])
     parser.add_argument("--lang", choices=["it", "en"], default="it")
     parser.add_argument("--out", type=Path, help="Override the figure output directory")
     args = parser.parse_args()
-    if args.lang == "en" and (not args.posts or {"06", "07", "07.1"} & set(args.posts)):
+    if args.lang == "en" and (not args.posts or {"06", "07", "07.1", "07.2"} & set(args.posts)):
         parser.error("English figures currently support posts 00-05: specify them explicitly")
     LANG = args.lang
     OUT = args.out or (OUT.parent / "en/figures" if LANG == "en" else OUT)
@@ -1413,3 +1524,6 @@ if __name__ == "__main__":
     if not only or "07.1" in only:
         d071 = data071()
         checks071(d071); fig071_series(d071); fig071_types(d071); fig071_amounts(d071); fig071_survivors(d071); fig071_regions_old_age(d071); fig071_regions_survivors(d071); fig071_regions_employed(d071); cover071(d071)
+    if not only or "07.2" in only:
+        d072 = data072()
+        checks072(d072); fig072_classes(d072); fig072_age(d072); fig072_types(d072); fig072_regions(d072); fig072_real(d072); cover072(d072)
