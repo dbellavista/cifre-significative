@@ -69,3 +69,17 @@ def test_fetch_province_sizes_batches_the_codes(tmp_path: Path, monkeypatch) -> 
     lines = out.read_text().splitlines()
     assert lines[0] == "H1,H2" and len(lines) == 4
     assert len(set(istat_asia.FC_COMUNI_IDS)) == 30 and all(c.startswith("040") for c in istat_asia.FC_COMUNI_IDS)
+
+
+def test_municipal_totals_keep_leading_zero_and_do_not_mix_industries(tmp_path: Path) -> None:
+    path = tmp_path / "asia.csv"
+    _write(path, [
+        ("058091", "LU", "0010", "TOTAL", 2012, 10.0),
+        ("058091", "LUEMPDAA", "0010", "TOTAL", 2012, 21.5),
+        ("058091", "LUEMPDAA", "10", "TOTAL", 2012, 7.0),
+        ("058091", "LUEMPDAA", "0010", "W50_249", 2012, 9.0),
+        ("ITI4", "LUEMPDAA", "0010", "TOTAL", 2012, 200.0),
+    ])
+    assert istat_asia.load_municipal_totals(path).to_dict("records") == [
+        {"comune_id": "058091", "year": 2012, "local_units": 10.0, "persons_employed": 21.5},
+    ]

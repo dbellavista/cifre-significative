@@ -29,7 +29,7 @@ def test_processed_pension_table_is_consistent():
     df = pd.read_parquet(PROCESSED)
     dims = ["spdepb", "spdepm", "sex", "age", "wstatus"]  # kept dimensions of the multi-dimension tables (NaN elsewhere)
     assert not df.duplicated(["geo", "year", "table", *[c for c in dims if c in df]]).any()
-    simple = df[~df.table.isin(["pension_beneficiaries_by_type", "pension_spend_by_type_meur", "lfs_status_55plus_ths"]) & ~df.table.str.startswith("nuts2_")]
+    simple = df[~df.table.isin(["pension_beneficiaries_by_type", "pension_spend_by_type_meur", "lfs_status_55plus_ths", "lfs_employment_rate_by_age"]) & ~df.table.str.startswith("nuts2_")]
     W = simple[simple.iso3 == "ITA"].pivot(index="year", columns="table", values="value")
     assert W.pension_beneficiaries.dropna().between(15e6, 17.5e6).all()  # Casellario INPS 2025: 16.4 million (Italy, persons)
     B = W[["pension_beneficiaries", "pension_beneficiaries_female"]].dropna()

@@ -22,9 +22,11 @@ Un articolo per risultato; i numeri citati si ricalcolano con il codice di quest
 | Cifre significative (Italia) | [Compensi reali sotto il 2005, produttività ferma](https://danielebellavista.substack.com/p/compensi-reali-sotto-il-2005-produttivita) | `studies/italy_productivity/notebooks/05_education_labour.ipynb`, `17_wages_productivity.ipynb` |
 | Significant Figures (Italy) | [Real pay below 2005, productivity at a standstill](https://danielebellavista.substack.com/p/real-pay-below-2005-productivity) | `studies/italy_productivity/notebooks/05_education_labour.ipynb`, `17_wages_productivity.ipynb` |
 | Cifre significative (Italia) | [Il colpo dell'inflazione sui salari contrattuali: chi ha perso di più](https://danielebellavista.substack.com/p/il-colpo-dellinflazione-sui-salari) | `studies/italy_productivity/notebooks/39_contract_timing.ipynb` |
+| Significant Figures (Italy) | [Inflation's blow to contractual wages: who lost the most](https://danielebellavista.substack.com/p/inflations-blow-to-contractual-wages) | `studies/italy_productivity/notebooks/39_contract_timing.ipynb` |
 | Cifre significative (Italia) | [Il divario occupazionale è un divario femminile](https://danielebellavista.substack.com/p/il-divario-occupazionale-e-un-divario) | `studies/italy_productivity/notebooks/11_wages_gender.ipynb`, `18_gender_childcare_tax.ipynb` |
 | Cifre significative (Italia) | [Spendiamo tanto in pensioni, e non solo perché siamo anziani](https://danielebellavista.substack.com/p/spendiamo-tanto-in-pensioni-e-non) | `studies/italy_productivity/notebooks/04_demography_pensions.ipynb`, `44_pension_spending.ipynb` |
 | Cifre significative (Italia) | [Un pensionato su tre riceve più di una pensione](https://danielebellavista.substack.com/p/un-pensionato-su-tre-riceve-piu-di) | `studies/italy_productivity/notebooks/46_pension_cumulo.ipynb` |
+| Cifre significative (Italia) | [Un pensionato su quattro riceve metà del reddito da pensione](https://danielebellavista.substack.com/p/un-pensionato-su-quattro-riceve-meta) | `studies/italy_productivity/notebooks/47_pension_income.ipynb` |
 | Cesena edition | [Cesena cresce? Dipende da cosa misuriamo](https://danielebellavista.substack.com/p/cesena-cresce-dipende-da-cosa-misuriamo) | `studies/cesena/notebooks/` |
 | Significant Figures (Cesena) | [Is Cesena growing? It depends on what we measure.](https://danielebellavista.substack.com/p/is-cesena-growing-it-depends-on-what) | `studies/cesena/notebooks/` |
 | Cesena edition | [I redditi crescono. E gli stipendi?](https://danielebellavista.substack.com/p/i-redditi-crescono-e-gli-stipendi) | `studies/cesena/notebooks/` |
@@ -36,6 +38,8 @@ Un articolo per risultato; i numeri citati si ricalcolano con il codice di quest
 | Cesena edition | [Quanto spende Cesena, contando anche l'Unione](https://danielebellavista.substack.com/p/quanto-spende-cesena-contando-anche) | `studies/cesena/notebooks/01_fiscal_policy.ipynb` |
 | Significant Figures (Cesena) | [How much Cesena spends, counting its union of municipalities](https://danielebellavista.substack.com/p/how-much-cesena-spends-counting-its) | `studies/cesena/notebooks/01_fiscal_policy.ipynb` |
 | Cesena edition | [Cesena spende poco e offre molti servizi?](https://danielebellavista.substack.com/p/cesena-spende-poco-e-offre-molti) | `studies/cesena/notebooks/01_fiscal_policy.ipynb` |
+| Significant Figures (Cesena) | [Does Cesena spend little and offer many services?](https://danielebellavista.substack.com/p/does-cesena-spend-little-and-offer) | `studies/cesena/notebooks/01_fiscal_policy.ipynb` |
+| Cesena edition | [Quanto cresce il lavoro a Cesena? Dipende da tre settori](https://danielebellavista.substack.com/p/quanto-cresce-il-lavoro-a-cesena) | `studies/cesena/notebooks/03_real_economy_shift_share.ipynb` |
 
 ## Cosa c'è
 | cartella | contenuto |

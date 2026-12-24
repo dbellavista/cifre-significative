@@ -136,6 +136,19 @@ def fetch_belt_totals(force: bool = False, raw_dir: Path = RAW_DIR) -> Path:
     return out
 
 
+def load_municipal_totals(path: Path) -> pd.DataFrame:
+    """Read the all-area ASIA totals extract, retaining exact six-digit municipal codes."""
+    columns = ["REF_AREA", "FREQ", "DATA_TYPE", "TIME_PERIOD", "OBS_VALUE", "ECON_ACTIVITY_NACE_2007", "PERS_EMPL_SIZE_CLASS"]
+    data = pd.read_csv(path, dtype={"REF_AREA": str, "ECON_ACTIVITY_NACE_2007": str}, usecols=columns)
+    data = data.loc[
+        data.REF_AREA.str.fullmatch(r"\d{6}", na=False) & data.FREQ.eq("A") &
+        data.ECON_ACTIVITY_NACE_2007.eq("0010") & data.PERS_EMPL_SIZE_CLASS.eq("TOTAL") & data.DATA_TYPE.isin(["LU", "LUEMPDAA"])
+    ]
+    wide = data.pivot(index=["REF_AREA", "TIME_PERIOD"], columns="DATA_TYPE", values="OBS_VALUE")
+    wide = wide.reindex(columns=["LU", "LUEMPDAA"]).set_axis(["local_units", "persons_employed"], axis=1)
+    return wide.reset_index().rename(columns={"REF_AREA": "comune_id", "TIME_PERIOD": "year"})
+
+
 def load_belt_totals(raw_dir: Path = RAW_DIR) -> pd.DataFrame:
     """Load `comune_id, comune, belt_group, year, local_units, employees, avg_firm_size` (`2012-2024`) for the 16 Cesena belt municipalities."""
     p = belt_raw_path(raw_dir)

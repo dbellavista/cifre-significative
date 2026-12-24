@@ -88,6 +88,22 @@ def test_awarded_by_channel_and_exit_channels(tmp_path):
     assert tot.sum() == 1_955_587 and tot[2019] == 461_705  # Tab. 4 totals (2018-2021, and 2019)
 
 
+def test_employment_by_age_follows_the_generation():
+    rows = [{"table": "lfs_employment_rate_by_age", "sex": "F", "age": a, "year": y, "iso3": c, "value": v}
+            for y, a, it, fr, de in [(2005, "Y35-39", 60.0, 70.0, 80.0), (2025, "Y55-59", 58.0, 76.0, 78.0), (2025, "Y35-39", 65.0, 80.0, 82.0)] for c, v in (("ITA", it), ("FRA", fr), ("DEU", de))]
+    d = pd.DataFrame(rows)
+    g = P.employment_by_age(d, "F", {2005: "Y35-39", 2025: "Y55-59"})
+    assert g.gap.tolist() == [-15.0, -19.0] and g["rank"].tolist() == [3, 3] and g.age.tolist() == ["Y35-39", "Y55-59"]
+    assert P.employment_age_profile(d, "F", 2025).gap.to_dict() == {"Y35-39": -16.0, "Y55-59": -19.0}
+
+
+def test_exits_by_sex_weights_amounts_by_count():
+    ip = pd.DataFrame([{"table": "flussi", "year": 2025, "sesso": "Femmine", "categ": c, "count": n, "mean_month_eur": m, "mean_age_start": a}
+                       for c, n, m, a in [("Vecchiaia", 100.0, 800.0, 67.0), ("Vecchiaia", 300.0, 1200.0, 68.0), ("Anticipata", 100.0, 1800.0, 62.0), ("Superstiti", 50.0, 700.0, 75.0)]])
+    r = P.exits_by_sex(ip).loc[(2025, "Femmine")]
+    assert r[("early_pct", "")] == pytest.approx(20) and r[("eur", "Vecchiaia")] == pytest.approx(1100) and r[("age", "Vecchiaia")] == pytest.approx(67.75)
+
+
 def test_regions_map_names_and_split_trentino():
     ip = pd.DataFrame([
         {"table": "benef_regione_sesso", "year": 2025, "regione": "Trentino-Alto-Adige", "count": 100.0, "amount_meur": 2.4},
@@ -186,3 +202,99 @@ def test_to_real_rebases_to_the_base_year():
     v = pd.Series([100.0, 120.0], index=pd.Index([2021, 2025], name="year"))
     d = pd.Series({2021: 1.0, 2025: 1.2})
     assert P.to_real(v, 2025, d).tolist() == pytest.approx([120.0, 120.0])
+
+
+def test_tier_table_bands_and_split():
+    d = pd.DataFrame({"imp": ["Fino a 249", "500 - 749", "750 - 999", "2250 - 2499", "2500 - 2999", "3000 - 3499", "5000 ed oltre"], "count": [1.0, 2, 3, 4, 5, 6, 7], "sesso": "F"})
+    g = P.tier_table(d, "sesso").loc["F"]
+    assert g.to_dict() == {"<750": 3, "750-999": 3, "1000-1499": 0, "1500-1999": 0, "2000-2999": 9, "3000+": 13}
+    s = P.tier_table(d, "sesso", tiers=P.TIERS_SPLIT).loc["F"]
+    assert s["2000-2499"] == 4 and s["2500-2999"] == 5 and s.sum() == d["count"].sum()
+
+
+def test_class_cdf_and_region_estimate_keeps_the_count():
+    c = pd.Series({"Fino a 249": 10.0, "250 - 499": 10, "500 - 749": 20, "750 - 999": 20, "1000 - 1249": 40})
+    assert P.class_cdf(c, 500) == pytest.approx(0.2) and P.class_cdf(c, 1000) == pytest.approx(0.6) and P.class_cdf(c, 625) == pytest.approx(0.3)
+
+
+def test_top_income_threshold_inside_a_class():
+    d = pd.DataFrame({"imp": ["1000 - 1249", "2250 - 2499", "5000 ed oltre"], "count": [10.0, 5.0, 1.0], "amount_meur": [10 * 1100 * 12 / 1e6, 5 * 2375 * 12 / 1e6, 1 * 5000 * 12 / 1e6]})
+    r = P.top_income_threshold(d, 0.5)  # the top class has 18% of the income: the other 32% come from inside 2250-2499
+    assert 2250 < r["x"] < 2500 and r["lo"] == 2250 and r["hi"] == 2500 and r["lo_income_pct"] > 50 > r["hi_income_pct"]
+    assert r["persons"] == pytest.approx(1 + 5 * (2500 - r["x"]) / 250)
+
+
+def test_indexed_rata_matches_the_inps_tables():
+    r23 = {"rate": 7.3, "minimo": 525.38, "kind": "bracket", "coefs": (1.0, 0.85, 0.53, 0.47, 0.37, 0.32)}
+    assert P.indexed_rata(np.array([2000.0]), r23)[0] == pytest.approx(2000 * 1.073)  # up to 4 x minimo: the whole rate
+    assert P.indexed_rata(np.array([2110.0]), r23)[0] == pytest.approx(2254.93, abs=0.01)  # guarantee band 2101.52-2123.19 (circolare 20/2023)
+    assert P.indexed_rata(np.array([2500.0]), r23)[0] == pytest.approx(2500 * (1 + 0.073 * 0.85))  # 85%: 6.205%
+    assert P.indexed_rata(np.array([3500.0]), r23)[0] == pytest.approx(3500 * (1 + 0.073 * 0.47))  # 6 to 8 x: 3.431%
+    r25 = {"rate": 0.8, "minimo": 598.61, "kind": "marginal", "coefs": (1.0, 0.90, 0.75)}
+    y = 3000.0; lim4, lim5 = 4 * 598.61, 5 * 598.61
+    assert P.indexed_rata(np.array([y]), r25)[0] == pytest.approx(y + 0.008 * (lim4 + 0.9 * (lim5 - lim4) + 0.75 * (y - lim5)))  # slices
+
+
+def test_index_rules_use_the_minimo_of_the_year_before():
+    r = P.INDEX_RULES
+    for t in (2022, 2023, 2024, 2025):  # each minimo is the previous one indexed at the final rate
+        assert r[t]["minimo"] * (1 + r[t]["rate"] / 100) == pytest.approx(r[t + 1]["minimo"], abs=0.01)
+
+
+def test_irpef_growth_at_levels():
+    from cifresignificative.studies.italy_productivity.analysis import irpef
+    rows = [{"code": "AAPFDIP0105", "variable": "taxpayers", "measure": "freq", "is_total": False, "tax_year": y, "class_lo": lo, "class_hi": hi, "value": n}
+            for y, ns in ((2021, (50.0, 40.0, 10.0)), (2024, (25.0, 65.0, 10.0))) for (lo, hi), n in zip(((0, 1000), (1000, 2000), (2000, np.inf)), ns, strict=True)]
+    g = irpef.growth_at_levels(pd.DataFrame(rows), "DIP", [1000], 2021, 2024)
+    assert g[1000] == pytest.approx((25 / 65) * 100)  # the median moves from 1000 to 1000 + 25/65 of the next class
+    with pytest.raises(ValueError):
+        irpef.growth_at_levels(pd.DataFrame(rows), "DIP", [2500], 2021, 2024)
+
+
+def test_person_grid_keeps_classes_and_full_cost_is_the_rate():
+    c = pd.Series({"500 - 749": 100.0, "2000 - 2249": 50.0, "5000 ed oltre": 10.0}); a = pd.Series({"500 - 749": 100 * 600 * 12 / 1e6, "2000 - 2249": 50 * 2100 * 12 / 1e6, "5000 ed oltre": 10 * 6500 * 12 / 1e6})
+    g = P.person_grid(c, a)
+    assert g.groupby("imp").w.sum().to_dict() == pytest.approx(c.to_dict()) and (g.x * g.w * 12 / 1e6).groupby(g.imp).sum().to_dict() == pytest.approx(a.to_dict())
+    o = P.indexation_cost(g, {"rate": 5.0, "minimo": 600.0, "kind": "marginal", "coefs": (1.0, 0.9, 0.75)}, line=2000.0)
+    assert o.loc["Totale", "normal"] == pytest.approx(o.loc["Totale", "actual"])  # an ordinary year has no cut
+    cut = P.indexation_cost(g, P.INDEX_RULES[2024]).loc["Totale"]; assert cut.actual < cut.normal < cut.full
+    assert o.loc["Totale", "full"] == pytest.approx(a.sum() * 0.05) and o.loc["Totale", "actual"] < o.loc["Totale", "full"] and 50 <= o.loc["Top quarto", "persons"] <= 60  # the line cuts the 2000-2249 class: part of it counts
+
+
+def test_indexation_factors_take_the_lowest_and_never_go_below_zero():
+    yrs = [2020, 2021, 2022]
+    f = P.indexation_factors(pd.Series([1.0, 2.0, 8.0], yrs), pd.Series([0.5, 6.0, 3.7], yrs), pd.Series([-8.0, 9.0, 4.9], yrs))
+    assert f.rule.tolist() == [0.0, 2.0, 3.7] and f.binding.tolist() == ["gdp", "prices", "wages"]
+
+
+def test_protected_income_by_slices():
+    x = np.array([500.0, 1000.0, 3000.0])
+    assert P.protected_income(x, 10.0, 1.0, 1000.0) == pytest.approx([550, 1100, 3000 + 100 + 20])
+    assert P.protected_income(x, 10.0, 10.0, 1000.0) == pytest.approx(x * 1.1)  # same rate above and below: plain full indexation
+
+
+def test_anchor_rates():
+    assert P.anchor_rates(2.0, 2.5, 1.0) == pytest.approx({"prices": 2.0, "wages": 2.5, "half": 1.5, "lowest": 1.0, "highest": 2.5})
+    assert P.anchor_rates(1.9, 6.8, 9.2) == pytest.approx({"prices": 1.9, "wages": 6.8, "half": 1.9, "lowest": 1.9, "highest": 6.8})  # half and lowest never exceed prices
+    assert P.anchor_rates(1.0, -4.0, -8.7) == pytest.approx({"prices": 1.0, "wages": 0.0, "half": 0.0, "lowest": 0.0, "highest": 2.5})  # no nominal cut
+
+
+def test_survivors_factors_and_pension_ratio():
+    d = _esspros(); extra = pd.DataFrame([{"iso3": c, "year": 2024, "table": "pension_beneficiaries_by_type", "spdepb": "SRV", "spdepm": np.nan, "sex": "T", "value": 4000.0} for c in COUNTRIES])
+    f = P.survivors_factors(pd.concat([d, extra]), _panel(), 2024).loc["ITA"]
+    assert f.per_100_65plus == pytest.approx(4000 / 15e3 * 100) and f.spend_pct_gdp == pytest.approx(2.0)
+    assert f.per_100_65plus * f.per_recipient_pct_gdppc * 25.0 / 1e4 == pytest.approx(f.spend_pct_gdp)  # recipients x amount x share 65+
+    r = P.pension_ratio(d, _panel(), 2024).loc["ITA"]; assert (r.old, r.survivors, r.total) == pytest.approx((11.0, 2.0, 13.0))
+
+
+def test_assistance_in_pensions_counts_only_the_topup():
+    ip = pd.DataFrame({"table": "integrate_minimo", "year": 2024, "catego": ["Vecchiaia", "Superstite", "Invalidita'"], "count": [1000.0, 500.0, 900.0], "mean_topup_month_eur": [200.0, 100.0, 300.0]})
+    g = pd.DataFrame({"report": 2025, "table": "13A", "year": 2024, "item": "Totale", "group_no": [1, 2, 3, 28, 38, 43], "amount_eur": [6e6, 1e6, 99e6, 2e6, 1e6, 1e6]})
+    a = P.assistance_in_pensions(ip, g)
+    assert a.minimum_topup == pytest.approx((1000 * 200 + 500 * 100) * 13 / 1e6)  # disability left out
+    assert (a.social_allowance, a.fourteenth, a.social_supplements) == pytest.approx((6.0, 2.0, 3.0))  # the State share of every instalment (group 3) is not assistance
+
+
+def test_curated_tables_for_the_european_comparison():
+    c = P.contribution_rates(); assert len(c) == 22 and c.index.is_unique and c.idxmax() == "ITA" and c["ITA"] == 33.0
+    r = pd.read_csv(P.SURVIVOR_RULES); assert r.iso3.is_unique and r.evidence.notna().all() and "ITA" in set(r.iso3)

@@ -3,7 +3,7 @@
 Builds and loads processed Parquet tables under `data/processed/cesena/`:
 - `fiscal.parquet`: municipal balance sheets (`2008-2022` BDAP/OpenBilanci + `2008-2024` MEF Addizionale IRPEF), deflated to constant 2020 EUR per capita, with explicit `regime` (`"dpr194"` vs `"dlgs118"`) and `flag` (`"break_dlgs118"`).
 - `missions.parquet`: harmonized municipal expenditure by Mission (`M01`..`M20`, `M50`, `2016-2022`).
-- `projects.parquet`: OpenCoesione municipal investment projects across the 13 ER peer municipalities (`10,377` rows, `511` for Cesena).
+- `projects.parquet`: OpenCoesione municipal investment projects across the 13 ER peer municipalities (`10,394` rows, `512` for Cesena).
 - `asia_sectors.parquet`: ISTAT ASIA active local units and employees by 2-digit ATECO division and specialization cluster (`2012-2024`).
 - `irpef_brackets.parquet` & `irpef_summary.parquet`: MEF municipal IRPEF declarations by bracket and income source (`2008-2024`).
 - `demography.parquet`: ISTAT municipal population, age cohorts, aging index, and 25-44 cohort net attractiveness (`2008-2026`).

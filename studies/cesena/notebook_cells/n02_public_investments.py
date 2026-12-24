@@ -114,11 +114,11 @@ print("\\nOpenCoesione 2021-2027 Benchmark — Cesena vs Core Peers:")
 display(bench_2127_core[["label", "formatted_cesena", "formatted_peer", "gap_pct"]].rename(columns={"formatted_cesena": "Cesena", "formatted_peer": "Core Peer Median", "gap_pct": "Gap vs Peer (%)"}).round(1))
 
 ces_21 = proj_2127[proj_2127["comune_id"] == "040007"]
-print("\\nCesena 2021-2027 projects by theme:")
+print("\\nCesena 2021-2027 projects by theme (nominal EUR: the open cycle has almost no start dates, so it is not deflated):")
 display(ces_21.groupby("theme_label").agg(
     n_projects=("project_id", "count"),
-    allocated_m_eur=("allocated_real_eur", lambda s: s.sum() / 1e6),
-    disbursed_m_eur=("disbursed_real_eur", lambda s: s.sum() / 1e6),
+    allocated_m_eur=("allocated_eur", lambda s: s.sum() / 1e6),
+    disbursed_m_eur=("disbursed_eur", lambda s: s.sum() / 1e6),
 ).sort_values("allocated_m_eur", ascending=False).round(2))'''),
     (M, """## Takeaways (Pillar 2 — Public Investments, 13 ER Municipalities; Descriptive)
 

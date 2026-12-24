@@ -17,7 +17,7 @@ def test_load_municipal_projects_cycle_options():
     assert not p14.empty
     assert (p14["dataset"] == "opencoesione_1420").all()
     ces_14 = p14[p14["comune_id"] == CESENA]
-    assert len(ces_14) == 511
+    assert len(ces_14) == 512
 
     # 2021-2027 cycle
     p21 = opencoesione_municipal.load_municipal_projects(cycle="2021-2027")
@@ -30,7 +30,7 @@ def test_load_municipal_projects_cycle_options():
     pall = opencoesione_municipal.load_municipal_projects(cycle="all")
     assert len(pall) == len(p14) + len(p21)
     ces_all = pall[pall["comune_id"] == CESENA]
-    assert len(ces_all) == 511 + 229
+    assert len(ces_all) == 512 + 229
 
 
 def test_2021_2027_projects_columns_and_data_integrity():

@@ -57,6 +57,19 @@ def median_income(d: pd.DataFrame, group: str) -> pd.Series:
     return pd.Series(out).sort_index()
 
 
+def growth_at_levels(d: pd.DataFrame, group: str, levels: list[float], y0: int, y1: int) -> pd.Series:
+    """Growth (%) from `y0` to `y1` of the reddito complessivo at the position in the ranking (percentile) that each of `levels` (euro a year) had in `y0`; classes above zero, linear within the class.
+    It compares positions, not the same persons, and the total income of the group's taxpayers, not only their wage; the open top class cannot be used."""
+    def edges(y: int) -> tuple[np.ndarray, np.ndarray]:
+        x = _rows(d, GROUP_TABLES[group][0], "taxpayers", "freq"); x = x[(x.tax_year == y) & (x.class_hi > 0)].sort_values("class_lo")
+        return np.append(x.class_lo.to_numpy(float), x.class_hi.to_numpy(float)[-1]), np.append(0.0, x.value.to_numpy(float).cumsum() / x.value.sum())
+    (e0, c0), (e1, c1) = edges(y0), edges(y1); lv = np.asarray(levels, dtype=float)
+    p = np.interp(lv, e0[:-1], c0[:-1])
+    if (lv > e0[-2]).any() or (p > c1[-2]).any():
+        raise ValueError("a level falls in the open top class")
+    return pd.Series((np.interp(p, c1[:-1], e1[:-1]) / lv - 1) * 100, index=levels)
+
+
 def flat_rate(d: pd.DataFrame) -> pd.DataFrame:
     """Per tax year, for individuals with a VAT number: taxpayers (all classes), and for each flat-rate regime the filers, net income (euro) and mean net income, the share of
     VAT-number holders in the regimes, and the filers with ordinary income of at least 1,000 euro (reddito complessivo class from 1,000 up)."""

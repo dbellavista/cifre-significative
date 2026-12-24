@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from cifresignificative.core.geo import CESENA, CORE_PEER_IDS
+from cifresignificative.core.geo import CESENA, COMUNI_BY_ID, CORE_PEER_IDS
 from cifresignificative.core.sources import inps_osservatorio
 from cifresignificative.studies.cesena.analysis.economy import (
     register_vs_inps,
@@ -409,8 +409,12 @@ def _investments(c: _Claims, p: Path) -> None:
     c.add("oc2127_pc", pc[CESENA], eur(pc[CESENA], 0), "02", "2021-2027, open cycle, nominal", src, rk, n)
     c.add("oc2127_pc_core", pc[CORE].median(), eur(pc[CORE].median(), 0), "02", "2021-2027, open cycle, nominal", src)
     lead = pc.sort_values(ascending=False)
-    c.add("oc2127_pc_first", lead.iloc[0], eur(lead.iloc[0], 0), "02", "2021-2027 (Faenza)", src)
-    c.add("oc2127_pc_second", lead.iloc[1], eur(lead.iloc[1], 0), "02", "2021-2027 (Bologna)", src)
+    c.add("oc2127_pc_first", lead.iloc[0], eur(lead.iloc[0], 0), "02", f"2021-2027 ({COMUNI_BY_ID[str(lead.index[0])].name})", src)
+    rest = j.groupby("comune_id")["allocated_eur"].agg(lambda s: s.sum() - s.nlargest(3).sum())  # each city without its own three largest projects
+    rest_pc = rest / pop.reindex(rest.index)
+    rk, n = _rank(rest_pc)
+    c.add("oc2127_x3_pc", rest_pc[CESENA], eur(rest_pc[CESENA], 0), "02", "2021-2027, without each city's three largest projects, nominal", src, rk, n)
+    c.add("oc2127_x3_pc_peers", rest_pc.drop(CESENA).median(), eur(rest_pc.drop(CESENA).median(), 0), "02", "2021-2027, same, median of the other 12", src)
     growth = (tot[CESENA] / pj[pj["comune_id"] == CESENA]["allocated_eur"].sum() - 1) * 100
     c.add("oc2127_growth", growth, pct(growth, 1), "02", "2021-2027 vs 2014-2020, nominal", src)
     ces = j[j["comune_id"] == CESENA]

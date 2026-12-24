@@ -336,6 +336,8 @@ EUROSTAT_PENSIONS: list[Indicator] = [
     Indicator("lfs_status_55plus_ths", "pensions", "lfsa_pganws", {"unit": "THS_PER", "citizen": "TOTAL", "sex": ["T", "M", "F"], "wstatus": ["POP", "EMP", "UNE", "INAC"],
               "age": ["Y55-59", "Y60-64", "Y65-69", "Y70-74", "Y_GE75", "Y55-64", "Y_GE65"]},
               "population in private households by labour status, thousands, ages 55+ (LFS; retirement is not a status here: see the 2023 ad hoc module); breaks in 2021 (new regulation)", keep=("age", "wstatus", "sex")),
+    Indicator("lfs_employment_rate_by_age", "pensions", "lfsa_ergan", {"unit": "PC", "citizen": "TOTAL", "sex": ["M", "F"], "age": ["Y35-39", "Y40-44", "Y45-49", "Y50-54", "Y55-59", "Y60-64"]},
+              "employment rate by five-year age group and sex, to follow a cohort (35-39 in 2005 is 55-59 in 2025, post 07.4); break in 2021 (new regulation)", keep=("age", "sex")),
     Indicator("funded_pension_entitlements_pct_gdp", "pensions", "nasa_10_pens1", {"unit": "PC_GDP", "penscheme": "S1PF", "na_item": "F63_LE"}, "private/funded schemes (second and third pillar), closing stock; supplementary table every 3 years (2015, 2018, 2021), a few countries yearly"),
     # NUTS2 (fetched for every geo, `nuts2_` prefix; build keeps the 4-character codes): kept here, not in EUROSTAT_REGIONAL, so the regional screens (notebooks 25, 34) do not change
     Indicator("nuts2_population_65plus", "pensions", "demo_r_pjanaggr3", {"sex": "T", "age": "Y_GE65", "unit": "NR"}, "population aged 65+ on 1 January, NUTS2 (post 07.1: pensioners per older person by region)"),

@@ -1,4 +1,4 @@
-"""Pension series (posts 07-07.4): ESSPROS spending and beneficiaries by type, the old-age spending decomposition, net against gross, and Casellario (INPS) summaries;
+"""Pension series (posts 07-07.5): ESSPROS spending and beneficiaries by type, the old-age spending decomposition, net against gross, and Casellario (INPS) summaries;
 for post 07.1 (notebook 45) also people aged 55+ by labour status, pensioners against people 65+, retirements by channel and age, the 55-64 employment event study, and the regions.
 
 Decomposition (ESSPROS old age = OLD + AOLD + PART; beneficiaries `OLD_TOT`, persons counted once):
@@ -7,6 +7,7 @@ The three factors multiply exactly, so log differences against the median of the
 not the product of the medians, so the parts are shares of Italy's log gap to each factor's median, reported with the residual. Coverage divides year-end old-age beneficiaries, including those living abroad, by the resident population aged 65+.
 Beneficiaries living abroad or under age 65 can raise the ratio.
 """
+from collections.abc import Sequence
 from pathlib import Path
 
 import numpy as np
@@ -146,8 +147,40 @@ def awarded_by_channel(ip: pd.DataFrame) -> pd.DataFrame:
 
 
 def exit_channels(path: Path = EXIT_CHANNELS) -> pd.DataFrame:
-    """Hand-transcribed counts by start year: old age, early net of Quota 100, Quota 100 (UPB-INPS 2022, Tab. 4, 2018-2021) and Opzione donna (INPS flow reports, Tav. 3, 2020-2025)."""
+    """Hand-transcribed counts by start year: old age, early net of Quota 100, Quota 100 (UPB-INPS 2022, Tab. 4, 2018-2021) and Opzione donna (INPS flow reports, Tav. 3, 2020-2025; 2026 is January-September)."""
     return pd.read_csv(path).pivot(index="year", columns="channel", values="count")
+
+
+COHORT_55_59 = {2005: "Y35-39", 2010: "Y40-44", 2015: "Y45-49", 2020: "Y50-54", 2025: "Y55-59"}  # the generation born about 1966-1970
+
+
+def employment_by_age(d: pd.DataFrame, sex: str, ages: dict[int, str] | None = None) -> pd.DataFrame:
+    """`vs_others` of the employment rate (LFS `lfsa_ergan`) for one sex, one row per (year, age) of `ages` (default: the generation aged 55-59 in 2025, followed every five years), with the gap in points.
+    A generation is a repeated cross-section: residents of that age in that year, so migration and deaths change its members."""
+    e = d[(d.table == "lfs_employment_rate_by_age") & (d.sex == sex)]
+    rows = {y: {"age": a, **vs_others(e[(e.year == y) & (e.age == a)].set_index("iso3")["value"])} for y, a in (ages or COHORT_55_59).items()}
+    out = pd.DataFrame(rows).T
+    out["gap"] = out.italy - out["median"]
+    return out
+
+
+def employment_age_profile(d: pd.DataFrame, sex: str, year: int) -> pd.DataFrame:
+    """The same comparison across age groups in one year (rows = age groups 35-39 to 60-64)."""
+    e = d[(d.table == "lfs_employment_rate_by_age") & (d.sex == sex) & (d.year == year)]
+    out = pd.DataFrame({a: vs_others(g.set_index("iso3")["value"]) for a, g in e.groupby("age")}).T
+    out["gap"] = out.italy - out["median"]
+    return out
+
+
+def exits_by_sex(ip: pd.DataFrame) -> pd.DataFrame:
+    """INPS flows (osservatorio 475) by year of start, sex and channel (old age, early): count, mean monthly amount and mean age at start (weighted by count), and the early share of the two channels (%)."""
+    f = ip[(ip.table == "flussi") & ip.categ.isin(["Vecchiaia", "Anticipata"])]
+    f = f.assign(eur=f.mean_month_eur * f["count"], age=f.mean_age_start * f["count"])
+    g = f.groupby(["year", "sesso", "categ"])[["count", "eur", "age"]].sum()
+    g[["eur", "age"]] = g[["eur", "age"]].div(g["count"], axis=0)
+    out = g.unstack("categ")
+    out["early_pct"] = out[("count", "Anticipata")] / out["count"].sum(axis=1) * 100
+    return out
 
 
 def _frame(panel: pd.DataFrame | None, indicator: str | pd.DataFrame) -> pd.DataFrame:
@@ -342,6 +375,169 @@ def income_summary(t: pd.DataFrame, by: str | list[str]) -> pd.DataFrame:
     return pd.DataFrame(rows).set_index(by)
 
 
+# Six bands of monthly pension income (gross yearly / 12) used in post 07.2; all edges are INPS class boundaries. TIERS_SPLIT splits 2000-2999 at 2500.
+TIERS: list[tuple[str, float, float]] = [("<750", 0, 750), ("750-999", 750, 1000), ("1000-1499", 1000, 1500), ("1500-1999", 1500, 2000), ("2000-2999", 2000, 3000), ("3000+", 3000, np.inf)]
+TIERS_SPLIT: list[tuple[str, float, float]] = TIERS[:4] + [("2000-2499", 2000, 2500), ("2500-2999", 2500, 3000), TIERS[5]]
+
+
+def tier_of(t: pd.DataFrame, tiers: Sequence[tuple[str, float, float]] = TIERS) -> pd.Series:
+    """Band label of each row of a Casellario table with classes (`imp`), by the lower bound of its class (every band edge is a class boundary)."""
+    lows = t.imp.map(amount_lower_bound)
+    assert all(any(lo <= x < hi for _, lo, hi in tiers) for x in lows.unique())
+    return lows.map(lambda x: next(lab for lab, lo, hi in tiers if lo <= x < hi))
+
+
+def tier_table(t: pd.DataFrame, by: str | list[str], value: str = "count", tiers: Sequence[tuple[str, float, float]] = TIERS) -> pd.DataFrame:
+    """Sum of `value` (`count` = persons, `amount_meur` = EUR million a year) per group `by` (rows) and band (columns, in band order) of a Casellario table with classes."""
+    by = [by] if isinstance(by, str) else by
+    g = t.assign(tier=tier_of(t, tiers)).groupby([*by, "tier"])[value].sum().unstack("tier")
+    return g.reindex(columns=[lab for lab, _, _ in tiers]).fillna(0.0)
+
+
+# Real-terms pairs: 2021 threshold -> 2025 class boundary closest to it after the HICP rise (2500 x 1.184 = 2959 ~ 3000; 1250 -> 1480 ~ 1500; 1500 -> 1776 ~ 1750).
+REAL_PAIRS = [(1250, 1500), (1500, 1750), (2500, 3000)]
+
+
+def class_cdf(counts: pd.Series, x: float) -> float:
+    """Share (0-1) of persons with pension income below `x` EUR a month, from counts per Casellario class, uniform inside each class (the open top class is taken as 3 times its lower bound)."""
+    b = class_bounds(counts.index); c = counts.reindex(b.index).astype(float); c = c / c.sum()
+    hi = b.hi.fillna(b.lo * 3)
+    return float((c * ((x - b.lo) / (hi - b.lo)).clip(0, 1)).sum())
+
+
+REGION_AREA = {"Nord ovest": ["PIEMONTE", "VALLE D'AOSTA", "LOMBARDIA", "LIGURIA"], "Nord est": ["TRENTINO ALTO ADIGE", "VENETO", "FRIULI VENEZIA GIULIA", "EMILIA ROMAGNA"],
+               "Centro": ["TOSCANA", "UMBRIA", "MARCHE", "LAZIO"], "Sud": ["ABRUZZO", "MOLISE", "CAMPANIA", "PUGLIA", "BASILICATA", "CALABRIA"], "Isole": ["SICILIA", "SARDEGNA"]}  # INPS areas
+
+
+def region_tier_estimate(ip: pd.DataFrame, year: int = 2025, tiers: Sequence[tuple[str, float, float]] = TIERS_SPLIT) -> pd.DataFrame:
+    """ESTIMATE of the persons per band of pension income by region and sex (INPS publishes classes only for the 5 areas, and means and counts by region).
+    Each region takes the true class distribution of its area and sex, rescaled by k = (mean of the region) / (mean of the area) (income x k, shape unchanged).
+    Rows: region x sex, with `n` (exact), `k` and the estimated persons per band. Backtest (notebook 47): predicting each area from its zone (Centre-North / South) with the same rule
+    errs by 1.5 points on average and 3.4 at most for the share below 1000, by under 1 on average above 2500 and 3000."""
+    a = ip[(ip.table == "benef_area_importo_sesso") & (ip.year == year)]
+    r = ip[(ip.table == "benef_regione_sesso") & (ip.year == year)].assign(reg=lambda t: t.regione.map(region_key)).dropna(subset=["reg"])
+    rows = []
+    for zona, regs in REGION_AREA.items():
+        for sex in ("Femmine", "Maschi"):
+            g = a[(a.zona == zona) & (a.sesso == sex)]; cz = g.groupby("imp")["count"].sum(); mz = g.amount_meur.sum() / g["count"].sum()
+            for _, x in r[(r.sesso == sex) & r.reg.isin(regs)].iterrows():
+                k = x.amount_meur / x["count"] / mz; edges = [class_cdf(cz, e / k) for e in sorted({t[1] for t in tiers})[1:] + [np.inf] if np.isfinite(e)]
+                cuts = [0.0, *edges, 1.0]
+                rows.append({"regione": x.reg, "sesso": sex, "zona": zona, "n": x["count"], "k": k} | {lab: (cuts[i + 1] - cuts[i]) * x["count"] for i, (lab, _, _) in enumerate(tiers)})
+    return pd.DataFrame(rows).set_index(["regione", "sesso"])
+
+
+def top_income_threshold(t: pd.DataFrame, share: float = 0.5) -> dict[str, float]:
+    """Monthly income `x` (EUR, yearly / 12) such that the pensioners at `x` or more receive `share` of all pension income, from a Casellario table with classes (`imp`, `count`, `amount_meur`).
+    The point falls inside one INPS class; there the persons are taken as evenly spread (an estimate: the class is exact, `x` is not). Also returns the persons from `x` up (`persons`, `persons_pct`),
+    and the exact bracket: lower bound of the class, with the share of income and of persons from that bound up (`lo`, `lo_income_pct`, `lo_persons_pct`) and the same from the next class bound (`hi`...)."""
+    c = t.groupby("imp")[["count", "amount_meur"]].sum().reindex(AMOUNT_ORDER).fillna(0.0)
+    lows = pd.Series([amount_lower_bound(i) for i in c.index], index=c.index); n, a = c["count"].sum(), c.amount_meur.sum()
+    n_top, a_top = c["count"][::-1].cumsum()[::-1], c.amount_meur[::-1].cumsum()[::-1]
+    i = int(np.argmax((a_top / a < share).to_numpy())) - 1  # last class from which the top still receives at least `share`
+    i = max(i, 0)
+    lo = lows.iloc[i]; hi = lows.iloc[i + 1]; cl = c.iloc[i]; need = share * a - a_top.iloc[i + 1]  # income still needed from inside class i, EUR million a year
+    w = hi - lo  # persons uniform on [lo, hi): income from the persons above x = N (hi^2 - x^2) / (2 w) x 12 / 1e6
+    x = float(np.sqrt(hi**2 - 2 * w * need * 1e6 / (cl["count"] * 12)))
+    persons = n_top.iloc[i + 1] + cl["count"] * (hi - x) / w
+    return {"x": x, "persons": float(persons), "persons_pct": float(persons / n * 100), "lo": float(lo), "lo_income_pct": float(a_top.iloc[i] / a * 100), "lo_persons_pct": float(n_top.iloc[i] / n * 100),
+            "hi": float(hi), "hi_income_pct": float(a_top.iloc[i + 1] / a * 100), "hi_persons_pct": float(n_top.iloc[i + 1] / n * 100)}
+
+
+# --- Indexation (perequazione) of the January of year t, on the monthly instalment (rata) of December t-1 ------------------------------------------------
+# rate = % change applied (final values); minimo = monthly minimum pension (EUR) on which the bands are multiples: the final value of the year before (2101.52 = 4 x 525.38 in 2023, 2271.76 = 4 x 567.94 in 2024); kind: "marginal" = the coefficient applies to the slice of the pension
+# inside each band (100% up to 4 x minimo, 90% from 4 to 5, 75% above 5: law 388/2000 art. 69 and 160/2019 c. 478, years 2022, 2025, 2026); "bracket" = one coefficient on the whole pension by its band (law 197/2022 c. 309 for 2023,
+# 213/2023 c. 135 for 2024), with the guarantee that a pension never ends below the top of the previous band after its own indexation. Sources: INPS circulars 197/2021, 20/2023, 1/2024, 23/2025 (rates, thresholds), notice of 19 Dec 2025 (2026).
+INDEX_BREAKS = (4, 5, 6, 8, 10)  # multiples of the minimo where the coefficient changes
+INDEX_RULES: dict[int, dict] = {
+    2022: {"rate": 1.9, "minimo": 515.58, "kind": "marginal", "coefs": (1.0, 0.90, 0.75)},
+    2023: {"rate": 8.1, "minimo": 525.38, "kind": "bracket", "coefs": (1.0, 0.85, 0.53, 0.47, 0.37, 0.32)},
+    2024: {"rate": 5.4, "minimo": 567.94, "kind": "bracket", "coefs": (1.0, 0.85, 0.53, 0.47, 0.37, 0.22)},
+    2025: {"rate": 0.8, "minimo": 598.61, "kind": "marginal", "coefs": (1.0, 0.90, 0.75)},
+    2026: {"rate": 1.4, "minimo": 603.40, "kind": "marginal", "coefs": (1.0, 0.90, 0.75)},
+}
+NORMAL_COEFS = (1.0, 0.90, 0.75)  # the ordinary rule by slices (law 160/2019 c. 478), suspended in 2023 and 2024: the yardstick for the cuts
+MIN_EXTRA = {2023: 1.5, 2024: 2.7, 2025: 2.2, 2026: 1.3}  # extra percentage points for pensions at or below the minimo (law 197/2022 c. 310, then budget laws); the 6.4 for people 75+ in 2023 is not modelled
+
+
+def indexed_rata(y: np.ndarray, rule: dict) -> np.ndarray:
+    """Monthly instalment after the January indexation, from the instalment `y` (EUR) of December before, under `rule` (an `INDEX_RULES` entry)."""
+    y = np.asarray(y, dtype=float); r = rule["rate"] / 100; m = rule["minimo"]; c = rule["coefs"]; lim = np.array(INDEX_BREAKS, dtype=float) * m
+    if rule["kind"] == "marginal":
+        return y + r * (np.minimum(y, lim[0]) * c[0] + np.clip(y - lim[0], 0, lim[1] - lim[0]) * c[1] + np.maximum(y - lim[1], 0) * c[2])
+    k = np.searchsorted(lim, y, side="left")  # 0: up to 4 x minimo ... 5: above 10 x minimo
+    coef = np.array(c)[k]; new = y * (1 + r * coef)
+    floor = np.where(k > 0, lim[np.maximum(k - 1, 0)] * (1 + r * np.array(c)[np.maximum(k - 1, 0)]), 0.0)  # guarantee band: top of the previous band, indexed
+    return np.maximum(new, floor)
+
+
+def person_grid(counts: pd.Series, amounts_meur: pd.Series, bins: int = 40, tail_bins: int = 400) -> pd.DataFrame:
+    """Persons spread inside each Casellario class (columns `x` = income a month in the post's measure, yearly / 12, and `w` = persons) so that each class keeps its persons and its total amount.
+    Evenly inside closed classes; the open top class follows a Pareto tail from its lower bound with the class mean."""
+    rows = []
+    for imp in counts.index:
+        n, a = float(counts[imp]), float(amounts_meur[imp])
+        if n <= 0:
+            continue
+        lo = amount_lower_bound(imp); mean = a * 1e6 / n / 12
+        if "oltre" in imp:
+            alpha = mean / (mean - lo) if mean > lo else 50.0; u = (np.arange(tail_bins) + 0.5) / tail_bins; x = lo * (1 - u) ** (-1 / alpha); k = tail_bins
+        else:
+            hi = float(imp.split()[-1]) + 1 if not imp.lower().startswith("fino") else 250.0; x = lo + (np.arange(bins) + 0.5) * (hi - lo) / bins; k = bins
+        x = x * mean / x.mean()  # keep the class total amount exactly
+        rows.append(pd.DataFrame({"x": x, "w": n / k, "imp": imp}))
+    return pd.concat(rows, ignore_index=True)
+
+
+def indexation_cost(g: pd.DataFrame, rule: dict, line: float | None = None, tiers: Sequence[tuple[str, float, float]] = TIERS_SPLIT) -> pd.DataFrame:
+    """Cost of one January indexation on the persons of `person_grid` `g` (EUR million a year, gross): `actual` (rule), `normal` (the ordinary rule by slices at the same rate: `normal - actual` is what a cut took away) and `full` (the whole rate on every pension), total and by band of income in `tiers`,
+    plus the same for those at or above `line` EUR a month (`top` = the top quarter, the half-income line). Instalment = x x 12 / 13 (13 instalments a year)."""
+    y = g.x.to_numpy() * 12 / 13; new = indexed_rata(y, rule); gain = new / y - 1; normal = indexed_rata(y, {**rule, "kind": "marginal", "coefs": NORMAL_COEFS}) / y - 1; annual = g.x.to_numpy() * 12 * g.w.to_numpy()  # yearly amount of each group of persons
+    d = pd.DataFrame({"actual": annual * gain / 1e6, "normal": annual * normal / 1e6, "full": annual * rule["rate"] / 100 / 1e6, "x": g.x, "w": g.w}); d["band"] = [next(lab for lab, lo, hi in tiers if lo <= v < hi) for v in d.x]
+    d["persons"] = d.w; out = d.groupby("band")[["actual", "normal", "full", "persons"]].sum().reindex([t[0] for t in tiers]); out.loc["Totale"] = out.sum()
+    if line is not None:
+        out.loc["Top quarto"] = d[d.x >= line][["actual", "normal", "full", "persons"]].sum()
+    return out
+
+
+def indexation_costs(ip: pd.DataFrame, rules: dict[int, dict] | None = None) -> pd.DataFrame:
+    """`indexation_cost` for every January in `rules` on the Casellario of the December before (both sexes), the top quarter being the persons at or above the half-income line of that December.
+    Rows: year x (band, "Totale", "Top quarto"); columns `actual`, `normal`, `full`, `persons`; `line` = the half-income line (EUR a month) of the base year."""
+    parts = []
+    for t, rule in (rules or INDEX_RULES).items():
+        b = ip[(ip.table == "benef_importo") & (ip.year == t - 1)]; c = b.groupby("imp")[["count", "amount_meur"]].sum().reindex(AMOUNT_ORDER)
+        line = top_income_threshold(b)["x"]; o = indexation_cost(person_grid(c["count"], c.amount_meur), rule, line); o["line"] = line; o["year"] = t; parts.append(o.reset_index(names="row"))
+    return pd.concat(parts).set_index(["year", "row"])
+
+
+def indexation_factors(prices: pd.Series, wages: pd.Series, gdp: pd.Series) -> pd.DataFrame:
+    """Yearly growth (%) of prices, wages per head and real GDP (years with all three), `rule` = the lowest of the three, not below zero, and `binding` = which one is the lowest (ties: the first in the order prices, wages, gdp)."""
+    d = pd.DataFrame({"prices": prices, "wages": wages, "gdp": gdp}).dropna()
+    return d.assign(rule=d.min(axis=1).clip(lower=0.0), binding=d.idxmin(axis=1))
+
+
+def anchor_rates(prices: float, wages: float, gdp: float) -> dict[str, float]:
+    """Yearly increase (%) under five anchors, none below zero: `prices`; `wages` (may exceed prices); `half` = half prices and half real GDP growth, never above prices (the Greek formula: min(50% GDP + 50% CPI, CPI)); `lowest` = the lowest of the three; `highest` = the highest of prices, wages and 2.5% (the UK rule for the state pension)."""
+    return {k: max(0.0, float(v)) for k, v in {"prices": prices, "wages": wages, "half": min(prices, (prices + gdp) / 2), "lowest": min(prices, wages, gdp), "highest": max(prices, wages, 2.5)}.items()}
+
+
+def protected_income(x: np.ndarray, prices: float, rate: float, threshold: float) -> np.ndarray:
+    """Pension income a month `x` after an indexation by slices: the full price increase (%) on the part up to `threshold`, `rate` (%) on the part above it."""
+    x = np.asarray(x, dtype=float)
+    return x + (np.minimum(x, threshold) * prices + np.maximum(x - threshold, 0) * rate) / 100
+
+
+def protected_costs(ip: pd.DataFrame, rates: dict[int, float], threshold: float) -> pd.DataFrame:
+    """Cost (EUR billion a year, gross) of `protected_income` for every January of `INDEX_RULES`, on the Casellario of the December before (same persons and amounts as `indexation_costs`: each year starts from the real pensions, not from those the rule would have left).
+    `rates` = the rate above the threshold by January (above prices too, if the anchor grew more); columns `total` and `top` (persons at or above the half-income line)."""
+    out = {}
+    for t, rule in INDEX_RULES.items():
+        b = ip[(ip.table == "benef_importo") & (ip.year == t - 1)]; c = b.groupby("imp")[["count", "amount_meur"]].sum().reindex(AMOUNT_ORDER); g = person_grid(c["count"], c.amount_meur); x = g.x.to_numpy()
+        gain = (protected_income(x, rule["rate"], rates[t], threshold) - x) * 12 * g.w.to_numpy() / 1e9
+        out[t] = {"total": gain.sum(), "top": gain[x >= top_income_threshold(b)["x"]].sum()}
+    return pd.DataFrame(out).T
+
+
 def income_by_sex(ip: pd.DataFrame) -> pd.DataFrame:
     """`income_summary` of `benef_importo` by year and sex, plus a "Totale" sex for both together."""
     t = ip[ip.table == "benef_importo"]
@@ -362,3 +558,68 @@ def to_real(values: pd.DataFrame | pd.Series, base_year: int, deflator: pd.Serie
     years = values.index.get_level_values(0)
     f = (deflator.loc[base_year] / deflator.reindex(years)).to_numpy()
     return values.mul(f, axis=0)
+
+
+CONTRIBUTION_RATES = Path("data/external/oecd_pension_contribution_rates.csv")
+SURVIVOR_RULES = Path("data/external/survivor_pension_rules.csv")
+OECD_PRIVATE = PROCESSED / "pensions_oecd_private.parquet"
+GIAS = PROCESSED / "inps_gias.parquet"
+GIAS_SUPPLEMENTS = {"fourteenth": (28,), "social_supplements": (2, 38, 43)}  # group numbers of table 13A in the 2025 report (numbering changes between reports)
+
+
+def minimum_topup_meur(ip: pd.DataFrame, year: int, categories: Sequence[str] = ("Vecchiaia", "Superstite")) -> float:
+    """Yearly cost (EUR million) of the top-up to the minimum pension alone, not of the whole pension: INPS pensions topped up on 1 January of `year` x mean top-up a month x 13 instalments."""
+    t = ip[(ip.table == "integrate_minimo") & (ip.year == year) & ip.catego.isin(list(categories))]
+    return float((t["count"] * t.mean_topup_month_eur).sum() * 13 / 1e6)
+
+
+def assistance_in_pensions(ip: pd.DataFrame, gias: pd.DataFrame, year: int = 2024, report: int = 2025) -> pd.Series:
+    """Income-related parts paid inside Italy's old-age and survivors' pensions (EUR million): social allowance (with its supplements), top-up to the minimum, fourteenth instalment, social supplements.
+    An upper bound for these two types: the GIAS items of the last two also cover some disability pensions. Civil invalidity benefits are not here: ESSPROS puts them outside old age and survivors."""
+    g = gias[(gias.table == "13A") & (gias.report == report) & (gias.year == year) & (gias["item"] == "Totale")].groupby("group_no").amount_eur.sum() / 1e6
+    return pd.Series({"social_allowance": g.loc[1], "minimum_topup": minimum_topup_meur(ip, year), **{k: g.loc[list(n)].sum() for k, n in GIAS_SUPPLEMENTS.items()}})
+
+
+def pension_ratio(d: pd.DataFrame, panel: pd.DataFrame, year: int, net: bool = False) -> pd.DataFrame:
+    """ESSPROS old-age and survivors' pensions per member, % of GDP (`old`, `survivors`, `total`). `net`: after taxes and contributions, applying to pensions the net/gross ratio of the whole function (approximation)."""
+    e, gdp = spending_by_type(d).xs(year), wide(panel, "gdp_nominal_meur", EU27_ISO3).loc[year]
+    out = pd.DataFrame({"old": e.OLD_ALL / gdp * 100, "survivors": e.SRV / gdp * 100}).reindex(EU27_ISO3)
+    if net:
+        out["old"] *= net_gross(d).loc[year] / 100; out["survivors"] *= net_gross(d, "survivors_net_pct_gross").loc[year] / 100
+    return out.assign(total=out.old + out.survivors)
+
+
+def survivors_factors(d: pd.DataFrame, panel: pd.DataFrame, year: int) -> pd.DataFrame:
+    """Survivors' pensions per member: recipients per 100 residents aged 65+ (recipients of any age, also abroad), spending per recipient (% of GDP per head) and spending (% of GDP)."""
+    e, b = spending_by_type(d).xs(year).SRV, beneficiaries_by_type(d).xs(year).SRV
+    gdp, pop, sh = (wide(panel, n, EU27_ISO3).loc[year] for n in ("gdp_nominal_meur", "population", "wb_pop_65plus_pct"))
+    return pd.DataFrame({"per_100_65plus": b / (pop * sh / 100) * 100, "per_recipient_pct_gdppc": e / b * pop / gdp * 100, "spend_pct_gdp": e / gdp * 100}).reindex(EU27_ISO3)
+
+
+def public_private(year: int = 2021, path: Path = OECD_PRIVATE) -> pd.DataFrame:
+    """OECD SOCX old-age and survivors' spending, public and private (mandatory + voluntary), % of GDP, EU members with both. Italy's private part is mostly the severance pay (TFR), not pension funds."""
+    o = pd.read_parquet(path); o = o[o.iso3.isin(EU27_ISO3) & (o.year == year)]
+    w = o[o.indicator.str.startswith("socx_oldage")].pivot_table(index="iso3", columns="indicator", values="value").rename(columns={"socx_oldage_public_pct_gdp": "public", "socx_oldage_private_pct_gdp": "private"}).dropna()
+    return w.assign(total=w.public + w.private)
+
+
+def funded_share(d: pd.DataFrame, year: int = 2021) -> pd.Series:
+    """Funded schemes' share (%) of all accrued pension entitlements (national accounts, stock on stock)."""
+    f, u = (d[(d.table == f"{k}_pension_entitlements_pct_gdp") & (d.year == year)].set_index("iso3").value for k in ("funded", "unfunded"))
+    return f / (f + u) * 100
+
+
+def contribution_rates(path: Path = CONTRIBUTION_RATES) -> pd.Series:
+    """OECD effective mandatory pension contribution rate at the average wage, employee + employer (%), the 22 EU members in the OECD."""
+    return pd.read_csv(path, comment="#").set_index("iso3").effective_rate_pct
+
+
+def explanation_tests(d: pd.DataFrame, panel: pd.DataFrame, ip: pd.DataFrame, gias: pd.DataFrame) -> pd.DataFrame:
+    """Post 07.5: Italy against the median of the other members before and after each explanation, one at a time. Each pair has its own year and countries, so gaps are compared within a pair and never added up.
+    `assistance` takes the assistance out of Italy only (the case most favourable to the explanation); `survivors` drops survivors' pensions everywhere; `funds` adds private spending, `funds_no_tfr` without Italy's private part."""
+    b24, b23, n23, pp = pension_ratio(d, panel, 2024).total, pension_ratio(d, panel, 2023).total, pension_ratio(d, panel, 2023, net=True).total, public_private()
+    a = b24.copy(); a[ITALY] -= assistance_in_pensions(ip, gias).sum() / wide(panel, "gdp_nominal_meur", EU27_ISO3).loc[2024, ITALY] * 100
+    nt = pp.total.copy(); nt[ITALY] = pp.public[ITALY]
+    pairs = {"assistance": (b24, a), "survivors": (b24, pension_ratio(d, panel, 2024).old), "funds": (pp.public, pp.total), "funds_no_tfr": (pp.public, nt), "taxes": (b23, n23)}
+    rows = {(k, w): vs_others(s) for k, pair in pairs.items() for w, s in zip(("before", "after"), pair, strict=True)}
+    return pd.DataFrame(rows).T.assign(gap=lambda x: x.italy - x["median"])

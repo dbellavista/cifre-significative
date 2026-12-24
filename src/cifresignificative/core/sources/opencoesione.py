@@ -49,6 +49,27 @@ def _read(zpath: Path, usecols: list[str], **kw) -> pd.DataFrame:
             return pd.read_csv(f, sep=";", usecols=usecols, dtype=str, **kw)
 
 
+def dated_project_payments(path: Path, project_ids: set[str]) -> pd.DataFrame:
+    """Net OpenCoesione payment movements by project and calendar year.
+
+    The feed stores reversals as signed amounts. Year zero retains non-zero amounts whose
+    dates are absent or invalid so they can be reconciled with the project total.
+    """
+    columns = ["COD_LOCALE_PROGETTO", "OC_DATA_PAGAMENTI", "TOT_PAGAMENTI"]
+    pieces = []
+    with zipfile.ZipFile(path) as archive:
+        member = next(name for name in archive.namelist() if name.endswith(".csv"))
+        with archive.open(member) as csv:
+            for chunk in pd.read_csv(csv, sep=";", usecols=columns, dtype=str, chunksize=500_000):
+                rows = chunk.loc[chunk.COD_LOCALE_PROGETTO.isin(project_ids)].copy()
+                rows["year"] = pd.to_datetime(rows.OC_DATA_PAGAMENTI.str.strip(), format="%Y%m%d", errors="coerce").dt.year.fillna(0).astype(int)
+                rows["payments_eur"] = pd.to_numeric(rows.TOT_PAGAMENTI.str.replace(",", "."), errors="raise")
+                if rows.payments_eur.isna().any():
+                    raise ValueError(f"{path.name}: missing amount on a matched payment record")
+                pieces.append(rows.groupby(["COD_LOCALE_PROGETTO", "year"], sort=False).payments_eur.sum())
+    return pd.concat(pieces).groupby(level=[0, 1], sort=False).sum().rename_axis(["project_id", "year"]).reset_index()
+
+
 def project_regions() -> pd.DataFrame:
     """Distinct Italian NUTS2 area of each project (Trentino-Alto Adige by province) and the number of such areas; projects with only national / abroad / no localisation get `area` = None."""
     L = _read(RAW_DIR / "localizzazioni.zip", ["COD_LOCALE_PROGETTO", "COD_REGIONE", "COD_PROVINCIA"])
