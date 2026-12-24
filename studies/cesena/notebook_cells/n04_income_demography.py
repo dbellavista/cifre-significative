@@ -194,13 +194,19 @@ from cifresignificative.studies.cesena.analysis.outcomes import summarize_univer
 uni_sum = load_university_summary()
 uni_enr = load_university_enrolments()
 
-print("Emilia-Romagna University Poles — Enrolments, STEM & ICT Shares (2024/2025):")
-y24 = uni_sum[uni_sum["calendar_year"] == 2024].sort_values("stem_share", ascending=False)
-display(y24[["comune_name", "students_total", "stem_share", "ict_share", "engineering_share", "psychology_share", "graduates_total"]].round(3))
+uni_year = int(uni_sum["calendar_year"].max())  # first calendar year of the latest academic year
+print(f"Emilia-Romagna University Poles — Enrolments, STEM & ICT Shares ({uni_year}/{uni_year + 1}):")
+y_uni = uni_sum[uni_sum["calendar_year"] == uni_year].sort_values("stem_share", ascending=False)
+display(y_uni[["comune_name", "students_total", "stem_share", "ict_share", "engineering_share", "psychology_share", "graduates_total"]].round(3))
 
-bench_uni = summarize_university_benchmarks(uni_sum, demo, core_only=False, year=2024)
-print("\\nCesena vs All-ER Peer Median on University Metrics (2024):")
-display(bench_uni[["label", "formatted_cesena", "formatted_peer", "gap_pct"]].rename(columns={"formatted_cesena": "Cesena", "formatted_peer": "ER Peer Median", "gap_pct": "Gap vs Peer (%)"}).round(1))
+# Peers: the other poles with at least a thousand students (Cesena excluded), as in the publications; the 12-city median is kept
+# beside it because the per-inhabitant figures are quoted on all the cities. ICT and engineering are split by the degree class each
+# student picks in the interclass course, so read the two shares together. MUR counts are floors (no cell below 6 is published).
+bench_uni = summarize_university_benchmarks(uni_sum, demo, core_only=False, year=uni_year, min_students=1000)
+bench_all = summarize_university_benchmarks(uni_sum, demo, core_only=False, year=uni_year)
+n_poles = int(bench_uni["n_peers"].max())
+print(f"\\nCesena vs the median of the other poles on university metrics ({uni_year}/{uni_year + 1}):")
+display(bench_uni.assign(all_peers=bench_all["formatted_peer"])[["label", "formatted_cesena", "formatted_peer", "gap_pct", "all_peers"]].rename(columns={"formatted_cesena": "Cesena", "formatted_peer": f"Median of the {n_poles} other poles with 1,000+ students", "gap_pct": "Gap vs poles (%)", "all_peers": f"Median of all {int(bench_all['n_peers'].max())} peers"}).round(1))
 
 ces_u = uni_sum[uni_sum["comune_id"] == "040007"].sort_values("calendar_year")
 print("\\nCesena University Trajectory (2010-2025):")

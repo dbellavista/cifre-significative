@@ -85,6 +85,32 @@ def test_summarize_university_poles_mock(mock_mur_raw_dir: Path):
     assert row_24["graduates_total"] == 120
 
 
+def test_missing_sex_cells_counts_one_sex_cells(mock_mur_raw_dir: Path):
+    # 2024/25: three course-class cells, each with a single sex row; add the women of one course, which closes that cell
+    isc = pd.read_csv(mock_mur_raw_dir / "iscritti_2019_2025.csv", sep=";", encoding="latin1")
+    women = isc[isc["CorsoNOME"] == "Ingegneria Elettronica"].assign(Sesso="F", Iscritti=mur_ustat.SUPPRESSION_FLOOR, CorsoNOME="Ingegneria  elettronica")  # capitals and spaces differ
+    pd.concat([isc, women]).to_csv(mock_mur_raw_dir / "iscritti_2019_2025.csv", sep=";", index=False, encoding="latin1")
+
+    cells = mur_ustat.missing_sex_cells(comuni_ids=["040007"], raw_dir=mock_mur_raw_dir).set_index("calendar_year")
+    assert cells.loc[2024, "cells_missing_sex"] == 2 and cells.loc[2024, "max_hidden"] == 2 * (mur_ustat.SUPPRESSION_FLOOR - 1)
+    assert cells.loc[2018, "cells_missing_sex"] == 1
+    grads = mur_ustat.missing_sex_cells(comuni_ids=["040007"], raw_dir=mock_mur_raw_dir, kind="graduates")
+    assert grads[["calendar_year", "cells_missing_sex", "max_hidden"]].to_dict("records") == [{"calendar_year": 2024, "cells_missing_sex": 1, "max_hidden": 5}]
+    assert mur_ustat.missing_sex_cells(comuni_ids=["099014"], raw_dir=mock_mur_raw_dir).empty
+    with pytest.raises(ValueError):
+        mur_ustat.missing_sex_cells(raw_dir=mock_mur_raw_dir, kind="courses")
+
+
+def test_missing_sex_cells_real_files_keep_the_floor():
+    """If the raw files are present, the floor and the Cesena counts quoted in the posts still hold."""
+    if not (mur_ustat.RAW_DIR / "iscritti_2019_2025.csv").exists() or not (mur_ustat.RAW_DIR / "iscritti_2010_2015.csv").exists():
+        pytest.skip("Raw MUR enrolment files not downloaded.")
+    raw = pd.read_csv(mur_ustat.RAW_DIR / "iscritti_2019_2025.csv", sep=";", encoding="latin1", low_memory=False)
+    assert raw["Iscritti"].min() == mur_ustat.SUPPRESSION_FLOOR
+    cells = mur_ustat.missing_sex_cells(comuni_ids=["040007"]).set_index("calendar_year")["cells_missing_sex"]
+    assert cells[2010] == 13 and cells[2025] == 4
+
+
 def test_processed_tables_exist_if_built():
     """If real processed tables exist, verify structural integrity and Cesena presence."""
     p = Path("data/processed/cesena/mur_university_summary.parquet")

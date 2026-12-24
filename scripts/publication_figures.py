@@ -1091,11 +1091,13 @@ def fig07_pensioners(d: dict) -> None:
 
 
 def fig07_ratios(d: dict) -> None:
-    """Pensions against wages, Italy and the median of the others: Ageing Report 2024 benefit ratio in 2022 and 2070, OECD net replacement rate for an average earner entering at 22."""
+    """Pensions against wages, Italy and the median of the others: Ageing Report 2024 benefit ratio in 2022 and 2070, OECD net replacement rate for an average earner entering at 22
+    (mandatory plus voluntary schemes, `OPTIONALITY` MV: the file also has the mandatory-only variant M, printed for the note)."""
     ar = pd.read_parquet(PROCESSED / "ageing_report.parquet"); br = ar[ar.variable == "Benefit ratio (total public pensions, gross)"].pivot_table(index="year", columns="iso3", values="value")
     br = br[[c for c in EU27_ISO3 if c in br.columns]]
     oe = pd.read_parquet(PROCESSED / "pensions_oecd_2024.parquet"); oe = oe[(oe.flow == "pag") & (oe.MEASURE == "NPRR100") & oe.SEX.isin(["M", "_Z"]) & oe.REF_AREA.isin(EU27_ISO3)]
-    nrr = oe.drop_duplicates("REF_AREA").set_index("REF_AREA").OBS_VALUE
+    opt = {k: g.set_index("REF_AREA").OBS_VALUE for k, g in oe.groupby("OPTIONALITY")}; nrr = opt["MV"]; assert nrr.index.is_unique and len(nrr) == 27
+    print("07 ratios, OECD net replacement rate by scheme:", {k: (round(float(v[ITALY]), 1), round(float(v.drop(ITALY).median()), 1), int(v.rank(ascending=False)[ITALY]), len(v)) for k, v in opt.items()}, "| M differs from MV in", sorted(opt["M"].index[(opt["M"] - opt["MV"]).abs() > 1e-9]))
     rows = [("Pensione media\nsul salario medio, 2022", br.loc[2022]), ("La stessa misura\nprevista nel 2070", br.loc[2070]), ("Pensione futura sull'ultimo\nstipendio, al netto (OCSE)", nrr)]
     vals = [(lab, s[ITALY], s.drop(ITALY).median(), s.notna().sum()) for lab, s in rows]
     print("07 ratios:", [(lab.replace("\n", " "), round(it, 1), round(md, 1), n) for lab, it, md, n in vals])
@@ -1238,6 +1240,9 @@ def checks071(d: dict) -> None:
     print(f"07.1 rules: minimum {MIN:,.2f} a year; thresholds {[round(k * MIN, 1) for k in (3, 4, 5)]} a year, {[round(k * MIN / 12, 2) for k in (3, 4, 5)]} a month; survivors in cumulo below 2000 a month {c.cumulo.iloc[:8].sum():.1f}% = {c.cumulo.iloc[:8].sum() / 100 * n[True] / 1e6:.2f} m")
     for yy in (2008, 2024):
         o = PEN.type_overlap(d["d"], yy); print(f"07.1 ESSPROS {yy}: types per pensioner {PEN.vs_others(o.types_per_pensioner)}; survivors with old age {PEN.vs_others(o.survivors_with_old_age_pct)}")
+    o8, o24 = (PEN.type_overlap(d["d"], yy).types_per_pensioner.dropna() for yy in (2008, 2024)); both = o8.index.intersection(o24.index)
+    for lab, idx in ((f"same {len(both)} members", both), ("without ESP and FRA (breaks 2009, 2010)", both.difference(["ESP", "FRA"]))):
+        print(f"07.1 ESSPROS types per pensioner, {lab}: median of the others {o8[idx].drop(ITALY).median():.3f} (2008) -> {o24[idx].drop(ITALY).median():.3f} (2024); Italy {o8[ITALY]:.3f} -> {o24[ITALY]:.3f}; missing in 2024 {sorted(set(o8.index) - set(o24.index))}")
     for sex in ("F", "M"):
         print(f"07.1 ESSPROS 2024 {sex}: {PEN.vs_others(PEN.type_overlap(d['d'], 2024, sex).types_per_pensioner)}")
     print("07.1 ESSPROS 2024 top:", PEN.type_overlap(d["d"], 2024).types_per_pensioner.sort_values(ascending=False).round(3).head(7).to_dict())
@@ -1284,10 +1289,10 @@ def fig071_amounts(d: dict) -> None:
     bars = [("Donne, solo\nvecchiaia", w.eur_type_only, 0), ("Donne, vecchiaia\n+ altre", w.eur_type_cumulo, w.eur_other_cumulo), ("Uomini, solo\nvecchiaia", m.eur_type_only, 0), ("Uomini, vecchiaia\n+ altre", m.eur_type_cumulo, m.eur_other_cumulo)]
     fig, ax = plt.subplots(figsize=(5.4, 3.9)); yy = np.arange(len(bars))[::-1]
     for y_, (_, own, oth) in zip(yy, bars, strict=True):
-        ax.barh(y_, own / 1e3, 0.62, color=ITALY_C); ax.barh(y_, oth / 1e3, 0.62, left=own / 1e3, color=PEER_C)
-        ax.text(float(own + oth) / 1e3 + 0.5, float(y_), _n(own + oth), va="center", fontsize=11.5, fontweight="bold", color=INK)
-    ax.set_yticks(yy, [b[0] for b in bars]); ax.set(xlim=(0, 40), xlabel=f"migliaia di euro lordi all'anno, {Y071}"); ax.grid(axis="y", visible=False)
-    ax.text(0.6, yy[1], "vecchiaia", color="white", fontsize=11, fontweight="bold", va="center"); ax.text(bars[1][1] / 1e3 + 0.6, yy[1], "altre", color=INK, fontsize=11, fontweight="bold", va="center")
+        ax.barh(y_, own, 0.62, color=ITALY_C); ax.barh(y_, oth, 0.62, left=own, color=PEER_C)
+        ax.text(float(own + oth) + 500, float(y_), _n(own + oth), va="center", fontsize=11.5, fontweight="bold", color=INK)
+    ax.set_yticks(yy, [b[0] for b in bars]); ax.set(xlim=(0, 40000), xlabel=f"euro lordi all'anno, {Y071}"); ax.set_xticks([0, 10000, 20000, 30000, 40000], ["0", *(_n(v) for v in (10000, 20000, 30000, 40000))]); ax.grid(axis="y", visible=False)
+    ax.text(600, yy[1], "vecchiaia", color="white", fontsize=11, fontweight="bold", va="center"); ax.text(bars[1][1] + 600, yy[1], "altre", color=INK, fontsize=11, fontweight="bold", va="center")
     ax.set_title("Quanto vale ogni parte", fontsize=12.5); fig.tight_layout(); save(fig, "07_1_importi")
 
 
@@ -1348,13 +1353,16 @@ def fig071_regions_employed(d: dict) -> None:
     print(f"07.1 regions: per 65+ {R.pensioners_per_65.min():.2f} ({R.pensioners_per_65.idxmin()}) - {R.pensioners_per_65.max():.2f} ({R.pensioners_per_65.idxmax()}), Italy {it.pensioners / it.pop65:.2f}; per employed {R.pensioners_per_employed.min():.2f} - {R.pensioners_per_employed.max():.2f}, Italy {it.pensioners / it.employed:.2f}; "
           f"Centre-North/South per 65+ {(g.pensioners / g.pop65).round(2).tolist()}, per employed {(g.pensioners / g.employed).round(2).tolist()}, employed per 65+ {(g.employed / g.pop65).round(2).tolist()}, income a month {inc.round(0).tolist()}")
     print(f"07.1 regions: assistance {R.assistance_pct.min():.2f} ({R.assistance_pct.idxmin()}) - {R.assistance_pct.max():.2f} ({R.assistance_pct.idxmax()}); topped up {R.topped_up_pct.min():.2f} ({R.topped_up_pct.idxmin()}) - {R.topped_up_pct.max():.2f} ({R.topped_up_pct.idxmax()})")
+    nxt = d["ip"][d["ip"].year == Y071 + 1]; nxt = nxt.assign(key=nxt.regione.map(PEN.region_key)).dropna(subset=["key"]); k1 = lambda t: nxt[nxt.table == t].groupby("key")["count"].sum()
+    tu = (k1("integrate_minimo_regione") / k1("vigenti_serie_regione") * 100).dropna(); assert len(tu) == 20  # the text quotes the latest stock; `PEN.regions` gives the stock at 1 January of Y071
+    print(f"07.1 regions: topped up, stock at 1 January {Y071 + 1} (the line above is 1 January {Y071}): {tu.min():.2f} ({tu.idxmin()}) - {tu.max():.2f} ({tu.idxmax()})")
     s = PEN.cumulo_summary(d["ip"], "vecchiaia", "regione", year=Y071); s.index = s.index.map(PEN.region_key); s = s[s.index.notna()]
     sv = PEN.cumulo_summary(d["ip"], "superstiti", "regione", year=Y071); sv.index = sv.index.map(PEN.region_key); sv = sv[sv.index.notna()]
     for lab, x in (("old age", s), ("survivors", sv)):
         gg = x.groupby(x.index.isin(PEN.SOUTH))[["in_cumulo", "recipients"]].sum(); print(f"07.1 regions {lab} in cumulo Centre-North/South:", (gg.in_cumulo / gg.recipients * 100).round(1).tolist())
     fig, ax = plt.subplots(figsize=(5.4, 6.2)); yy = np.arange(len(R))
     ax.barh(yy, R.pensioners_per_employed, color=[ITALY_C if s_ else PEER_C for s_ in R.south]); ax.set_yticks(yy, [_reg(k) for k in R.index], fontsize=10.5)
-    for y_, v in zip(yy, R.pensioners_per_employed, strict=True): ax.text(float(v) + 0.01, float(y_), f"{v:.2f}", va="center", fontsize=9.5, color=INK2)
+    for y_, v in zip(yy, R.pensioners_per_employed, strict=True): ax.text(float(v) + 0.012, float(y_), f"{v:.2f}", va="center", fontsize=9.5, color=INK2, bbox={"facecolor": SURFACE, "edgecolor": "none", "pad": 1.0}, zorder=4)
     ax.axvline(it.pensioners / it.employed, color=INK2, lw=0.9, ls=":"); ax.text(it.pensioners / it.employed + 0.01, -1.3, f"Italia {it.pensioners / it.employed:.2f}", fontsize=10, color=INK2)
     ax.set(xlim=(0, 1.08), ylim=(-1.8, len(R) - 0.4), xlabel=f"pensionati per ogni occupato, {Y071}"); ax.grid(axis="y", visible=False)
     ax.set_title("Pensionati per occupato\n(in blu il Mezzogiorno)", fontsize=12.5); fig.tight_layout(); save(fig, "07_1_regioni_occupati")
@@ -1427,7 +1435,7 @@ def fig072_classes(d: dict) -> None:
         for x_, v in zip(xx, T.loc[s], strict=True): ax.text(float(x_ + dx), float(v) + 0.04, _r1(v), ha="center", fontsize=8.5, color=col, fontweight="bold")
     ax.set_xticks(xx, [BAND_IT[c] for c in T.columns], fontsize=8.5); ax.set(ylim=(0, 2.35), ylabel="milioni di pensionati", xlabel=f"reddito da pensione al mese, euro lordi, {Y072}")
     ax.text(-0.45, 2.2, "donne", color=ITALY_C, fontsize=11, fontweight="bold"); ax.text(0.55, 2.2, "uomini", color=EU_C, fontsize=11, fontweight="bold")
-    ax.axvline(4.5, color=INK2, lw=1, ls=":"); ax.text(4.58, 2.2, "da qui in su\nmetà del reddito", fontsize=8.5, color=INK2, va="top", linespacing=1.1)
+    ax.axvline(4.5, color=INK2, lw=1, ls=":"); ax.text(4.58, 2.2, "da qui in su\nquasi metà\ndel reddito", fontsize=8.5, color=INK2, va="top", linespacing=1.1)
     ax.set_title("Quanti pensionati per fascia di reddito", fontsize=12.5); fig.tight_layout(); save(fig, "07_2_classi")
 
 
@@ -1478,33 +1486,53 @@ def fig072_concentration_sex(d: dict) -> None:
     fig.tight_layout(h_pad=1.5); save(fig, "07_2_concentrazione_sesso")
 
 
+WAGES_C = "#2f9e8f"  # wages, in every figure of post 07.3
+
+
 def fig073_cost(d: dict) -> None:
     """Cost of each January indexation 2022-2026 (EUR billion a year, gross): the top quarter (at or above the half-income line) and the rest; the hatched part is what the cuts of 2023-2024 took from the top quarter against the ordinary rule by slices."""
     IC = PEN.indexation_costs(d["ip"]); yrs = list(PEN.INDEX_RULES); tot = np.array([IC.loc[(t, "Totale"), "actual"] for t in yrs]) / 1e3; top = np.array([IC.loc[(t, "Top quarto"), "actual"] for t in yrs]) / 1e3
     ghost = np.array([IC.loc[(t, "Top quarto"), "normal"] - IC.loc[(t, "Top quarto"), "actual"] for t in yrs]) / 1e3; rest = tot - top; gdp = [d["gdp"].loc[min(t, Y072)] / 1e3 for t in yrs]
     print("07.3 indexation cost bn:", dict(zip(yrs, tot.round(2), strict=True)), "top:", top.round(2).tolist(), "cut against the ordinary rule:", ghost.round(2).tolist(), "% GDP:", (tot / np.array(gdp) * 100).round(2).tolist(), "| totals", round(tot.sum(), 1), round(top.sum(), 1))
-    ghost = np.where(ghost > 0.01, ghost, np.nan); fig, ax = plt.subplots(figsize=(5.4, 4.0)); xx = np.arange(len(yrs)); ax.bar(xx, rest, 0.6, color="#5b6b7a"); ax.bar(xx, top, 0.6, bottom=rest, color=EU_C)
+    ghost = np.where(ghost > 0.01, ghost, np.nan); fig, ax = plt.subplots(figsize=(5.4, 4.0)); xx = np.arange(len(yrs)); ax.bar(xx, rest, 0.6, color="#4a90c4"); ax.bar(xx, top, 0.6, bottom=rest, color=EU_C)
     ax.bar(xx, ghost, 0.6, bottom=tot, fill=False, edgecolor=EU_C, hatch="////", lw=0.8)
     for x_, tt, tp, g_, gd in zip(xx, tot, top, ghost, gdp, strict=True):
         ax.text(float(x_), float(tt + np.nan_to_num(g_)) + 0.5, f"{tt:.1f}" + (f"\n(+{g_:.1f})" if g_ > 1 else ""), ha="center", va="bottom", fontsize=10, fontweight="bold", color=INK, linespacing=1.0); ax.text(float(x_), float(tt - tp) + float(tp) / 2, f"{tp / tt * 100:.0f}%", ha="center", va="center", fontsize=9, color="white", fontweight="bold")
-        ax.text(float(x_), -2.0, f"{tt / gd * 100:.1f}% PIL", ha="center", fontsize=8, color=INK2)
+        ax.text(float(x_), -2.0, f"{tt / gd * 100:.1f}% PIL", ha="center", fontsize=11, color=INK2)
     ax.set_xticks(xx, [f"gen. {t}" for t in yrs], fontsize=9.5); ax.tick_params(axis="x", pad=14); ax.set(ylim=(0, 32), ylabel="miliardi di euro lordi all'anno")
-    ax.text(2.05, 29.8, "quarto più alto", color=EU_C, fontsize=10, fontweight="bold"); ax.text(2.05, 27.9, "altri tre quarti", color="#5b6b7a", fontsize=10, fontweight="bold"); ax.text(2.05, 26.2, "tratteggio: tolto dai\ntagli del 2023-24", fontsize=8.5, color=EU_C, va="top")
+    ax.text(2.05, 29.8, "quarto più alto", color=EU_C, fontsize=11, fontweight="bold"); ax.text(2.05, 27.7, "altri tre quarti", color="#4a90c4", fontsize=11, fontweight="bold"); ax.text(2.05, 26.0, "tratteggio: tolto dai\ntagli del 2023-24", fontsize=11, color=EU_C, va="top")
     ax.set_title("Quanto è costato l'adeguamento ogni anno", fontsize=12.5); fig.tight_layout(); save(fig, "07_3_adeguamento")
 
 
 def fig073_path(d: dict) -> None:
-    """Growth of a pension from December 2021 to the instalment after the January 2025 indexation, by its amount in December 2021 (post's measure), against prices, compensation per employee and nominal GDP 2021-2025."""
+    """Growth of a pension from December 2021 to the instalment after the January 2025 indexation, by its amount in December 2021 (post's measure), against prices, compensation per employee and nominal GDP 2021-2025; dots with the value at five amounts."""
     x0 = np.arange(500, 6001, 1.0); y = x0 * 12 / 13
     for t in (2022, 2023, 2024, 2025): y = PEN.indexed_rata(y, PEN.INDEX_RULES[t])
     l21 = PEN.top_income_threshold(d["ip"][(d["ip"].table == "benef_importo") & (d["ip"].year == Y072_0)])["x"]; g = (y / (x0 * 12 / 13) - 1) * 100; hicp = (d["defl"].loc[Y072] / d["defl"].loc[Y072_0] - 1) * 100; wage = (d["comp"].loc[Y072] / d["comp"].loc[Y072_0] - 1) * 100; full = (np.prod([1 + PEN.INDEX_RULES[t]["rate"] / 100 for t in (2022, 2023, 2024, 2025)]) - 1) * 100
     print(f"07.3 path: 500-2200 {g[0]:.1f}, 2500 {np.interp(2500, x0, g):.1f}, 3000 {np.interp(3000, x0, g):.1f}, 5000 {np.interp(5000, x0, g):.1f}, 6000 {g[-1]:.1f}; prices {hicp:.1f}, comp per employee {wage:.1f}, full {full:.1f}")
     gdp = (d["gdp"].loc[Y072] / d["gdp"].loc[Y072_0] - 1) * 100; print(f"07.3 path: whole indexation up to {x0[g >= g[0] - 0.01].max():.0f} EUR; nominal GDP {gdp:.1f}")
-    fig, ax = plt.subplots(figsize=(5.4, 4.1)); ax.axhline(gdp, color=INK2, lw=1.2, ls=":"); ax.text(5990, gdp + 0.35, f"PIL nominale, totale +{gdp:.1f}%", ha="right", fontsize=9, color=INK2); ax.plot(x0, g, color=ITALY_C, lw=2.8); ax.axhline(hicp, color=INK2, lw=1, ls="--"); ax.axhline(wage, color=EU_C, lw=1.4, ls="--")
-    ax.text(5990, hicp + 0.35, f"prezzi +{hicp:.1f}%", ha="right", fontsize=9, color=INK2); ax.text(5990, wage - 1.3, f"retribuzioni per dipendente +{wage:.1f}%", ha="right", fontsize=9, color=EU_C)
-    ax.text(560, full - 1.6, f"pieno: +{full:.1f}%", fontsize=9, color=ITALY_C, fontweight="bold"); ax.text(4400, np.interp(4400, x0, g) + 1.1, "pensione di 4000: +" + f"{np.interp(4000, x0, g):.1f}%".replace(".", "."), fontsize=9, color=ITALY_C, ha="center", va="bottom")
-    ax.axvline(l21, color=PEER_C, lw=1, ls=":"); ax.text(l21 + 50, 2.2, "da qui in su metà\ndel reddito (2021)", fontsize=8.5, color=INK2)
-    ax.set(xlim=(500, 6000), ylim=(0, 26), yticks=[0, 5, 10, 15, 20, 25], xlabel="pensione al mese a dicembre 2021, euro lordi", ylabel="crescita fino a gen. 2025, %"); ax.set_title("Quanto è cresciuta una pensione, 2021-2025", fontsize=12.5); fig.tight_layout(); save(fig, "07_3_percorso")
+    fig, ax = plt.subplots(figsize=(5.4, 4.1)); ax.axhline(gdp, color=INK2, lw=1.2, ls=":"); ax.text(5990, gdp + 0.35, f"PIL nominale, totale +{gdp:.1f}%", ha="right", fontsize=11, color=INK2); ax.plot(x0, g, color=ITALY_C, lw=2.8); ax.axhline(hicp, color=INK2, lw=1, ls="--"); ax.axhline(wage, color=WAGES_C, lw=1.4, ls="--")
+    ax.text(5990, hicp + 0.35, f"prezzi +{hicp:.1f}%", ha="right", fontsize=11, color=INK2); ax.text(5990, wage + 0.35, f"compenso per\ndipendente +{wage:.1f}%", ha="right", va="bottom", fontsize=11, color=WAGES_C, linespacing=1.05)
+    for x_, up in ((1500, False), (2500, True), (3000, False), (4000, False), (5000, False)):
+        y_ = float(np.interp(x_, x0, g)); ax.plot([x_, x_], [0, y_], color=ITALY_C, lw=1.1, ls=(0, (3, 3)), zorder=1); ax.scatter(x_, y_, s=75, color=ITALY_C, zorder=4); ax.text(x_ + (190 if up else 0), y_ + (0.75 if up else -0.8), f"+{y_:.1f}%", ha="center", va="bottom" if up else "top", fontsize=10.5, color=ITALY_C, fontweight="bold", bbox={"facecolor": SURFACE, "edgecolor": "none", "pad": 0.8}, zorder=3)
+    ax.axvline(l21, color=EU_C, lw=1.3, ls=":")
+    for dx, tx, ha in ((-60, "← metà del\nreddito", "right"), (60, "metà del →\nreddito", "left")): ax.text(l21 + dx, 26.2, tx, fontsize=9.5, color=EU_C, ha=ha, va="center", linespacing=1.05)
+    ax.set(xlim=(500, 6000), ylim=(0, 28.5), yticks=[0, 5, 10, 15, 20, 25], xlabel="pensione al mese a dicembre 2021, euro lordi", ylabel="crescita fino a gen. 2025, %"); ax.set_xticks([1500, 2500, 3000, 4000, 5000]); ax.tick_params(axis="x", labelcolor=ITALY_C, labelsize=10); ax.grid(axis="x", visible=False); ax.set_title("Quanto è cresciuta una pensione, 2021-2025", fontsize=12.5); fig.tight_layout(); save(fig, "07_3_percorso")
+
+
+def fig073_wages(d: dict) -> None:
+    """Growth by amount in 2021: a pension of that amount to January 2024 and the income of employees at the same position of the distribution in 2021 and 2024 (MEF returns, notebook 47)."""
+    from cifresignificative.studies.italy_productivity.analysis import irpef
+    lv = np.array([1000, 1500, 2000, 2500, 3000, 4000]); y = lv * 12 / 13
+    for t in (2022, 2023, 2024): y = PEN.indexed_rata(y, PEN.INDEX_RULES[t])
+    pens = (y / (lv * 12 / 13) - 1) * 100; emp = irpef.growth_at_levels(pd.read_parquet(PROCESSED / "mef_irpef.parquet"), "DIP", (lv * 12).tolist(), 2021, 2024).to_numpy()
+    print("07.3 pensions and employees 2021-2024:", dict(zip(lv.tolist(), zip(pens.round(1).tolist(), emp.round(1).tolist(), strict=True), strict=True)))
+    fig, ax = plt.subplots(figsize=(5.4, 3.9)); xx = np.arange(len(lv))
+    for v, dx, col in ((pens, -0.21, ITALY_C), (emp, 0.21, WAGES_C)):
+        ax.bar(xx + dx, v, 0.4, color=col)
+        for x_, val in zip(xx, v, strict=True): ax.text(float(x_) + dx, float(val) + 0.3, f"{val:.1f}", ha="center", va="bottom", fontsize=9, color=col)
+    ax.text(5.42, 21.3, "pensioni", color=ITALY_C, fontsize=11.5, fontweight="bold", ha="right"); ax.text(5.42, 19.6, "redditi dei dipendenti", color=WAGES_C, fontsize=11.5, fontweight="bold", ha="right")
+    ax.set_xticks(xx, [str(v) for v in lv]); ax.grid(axis="x", visible=False); ax.set(ylim=(0, 23.5), xlabel="importo al mese nel 2021, euro lordi", ylabel="crescita 2021-2024, %"); ax.set_title("Pensioni e stipendi, a parità di importo", fontsize=12.5); fig.tight_layout(); save(fig, "07_3_stipendi")
 
 
 def fig072_areas(d: dict) -> None:
@@ -1600,25 +1628,64 @@ def fig073_factors(d: dict) -> None:
     """Yearly growth of prices, compensation per employee and real GDP, 2006-Y072."""
     f = d["factors"]; print("07.3 factors: lowest", f.binding.value_counts().to_dict(), "| January rates", d["anchors"].round(2).to_dict("index"))
     fig, ax = plt.subplots(figsize=(5.4, 4.3)); ax.axhline(0, color=INK2, lw=0.9)
-    for c, col in (("prices", INK), ("wages", "#2f9e8f"), ("gdp", ITALY_C)): ax.plot(f.index, f[c], color=col, lw=2.4, zorder=3)
-    for tx, x_, y_, col in (("prezzi", 2022.3, 8.9, INK), ("PIL reale", 2016.4, 8.3, ITALY_C), ("salari", 2016.9, -4.4, "#2f9e8f")): ax.text(x_, y_, tx, color=col, fontsize=11.5, fontweight="bold")
+    for c, col in (("prices", INK), ("wages", WAGES_C), ("gdp", ITALY_C)): ax.plot(f.index, f[c], color=col, lw=2.4, zorder=3)
+    for tx, x_, y_, col in (("prezzi", 2022.3, 8.9, INK), ("PIL reale", 2016.4, 8.3, ITALY_C), ("salari", 2016.9, -4.4, WAGES_C)): ax.text(x_, y_, tx, color=col, fontsize=11.5, fontweight="bold")
     ax.set(xlim=(2005.4, 2026.2), ylim=(-10, 10.5), ylabel="variazione sull'anno prima, %", xticks=[2006, 2010, 2015, 2020, 2025]); ax.set_title("Prezzi, salari e PIL, anno per anno", fontsize=12.5); fig.tight_layout(); save(fig, "07_3_fattori")
+
+
+ANCHORS073 = {  # anchor: (table header, legend text, colour); the lowest of three at 2000 EUR is the "Regola del più basso": disclosed in the notes of the post
+    "lowest": ("il più\nbasso", "il più basso tra prezzi, salari e PIL reale", EU_C), "half": ("metà\ne metà", "metà prezzi e metà PIL reale (Grecia)", ITALY_C),
+    "wages": ("solo\nsalari", "solo salari", WAGES_C), "highest": ("il più\nalto", "il più alto tra prezzi, salari e 2.5% (Regno Unito)", "#8a5a9e")}
 
 
 def fig073_compare(d: dict) -> None:
     """Sum of the five January indexations 2022-2026 (EUR billion a year, gross) by anchor above the threshold (wages, half prices and half GDP, the lowest of three, the highest of prices, wages and 2.5%) and threshold, against full prices and the rules applied."""
     full = PEN.protected_costs(d["ip"], d["anchors"].prices.to_dict(), 2000).total.sum(); act = PEN.indexation_costs(d["ip"]).xs("Totale", level="row").actual.sum() / 1e3
-    anchors = {"wages": ("salari", "#2f9e8f"), "half": ("metà prezzi\nmetà PIL", ITALY_C), "lowest": ("il più basso\ndei tre", EU_C), "highest": ("il più alto\n(Regno Unito)", "#8a5a9e")}  # the lowest of three at 2000 EUR is the "Regola del più basso": disclosed in the notes of the post
+    anchors = {k: ANCHORS073[k][1:] for k in ("wages", "half", "lowest", "highest")}
     v = {th: {k: float(PEN.protected_costs(d["ip"], d["anchors"][k].to_dict(), th).total.sum()) for k in anchors} for th in (1000, 2000, 3000)}; print(f"07.3 compare bn: full prices {full:.1f}, applied {act:.1f},", {th: {k: round(x, 1) for k, x in r.items()} for th, r in v.items()})
-    fig, ax = plt.subplots(figsize=(5.4, 4.4))
-    for x_, tx, ha, dx in ((full, f"prezzi pieni\n{full:.1f}", "left", -0.6), (act, f"regole applicate\n{act:.1f}", "right", 0.6)): ax.axvline(x_, ymax=0.80, color=INK2, lw=1.1, ls=(0, (4, 3)), zorder=1); ax.text(x_ + dx, 3.02, tx, ha=ha, va="bottom", fontsize=10.5, color=INK2, linespacing=1.1)
+    fig, ax = plt.subplots(figsize=(5.4, 4.9)); fig.subplots_adjust(left=0.18, right=0.97, bottom=0.12, top=0.66)
+    fig.text(0.03, 0.965, "Quanto sarebbe costata ogni regola", fontsize=12.5, fontweight="bold", color=INK, va="center"); fig.text(0.03, 0.915, "Sopra la soglia la pensione segue:", fontsize=10.5, color=INK2, va="center")
+    for n, (_, tx, col) in enumerate(ANCHORS073.values()): fig.text(0.03, 0.87 - n * 0.042, "●", fontsize=12, color=col, va="center"); fig.text(0.075, 0.87 - n * 0.042, tx, fontsize=10.5, color=INK, va="center")
+    for x_, tx, ha, dx in ((full, f"prezzi pieni {full:.1f}", "left", -0.6), (act, f"regole applicate {act:.1f}", "right", 0.6)): ax.axvline(x_, ymax=0.90, color=INK2, lw=1.1, ls=(0, (4, 3)), zorder=1); ax.text(x_ + dx, 2.5, tx, ha=ha, va="bottom", fontsize=10, color=INK2)
     for y_, (_, r) in zip((2, 1, 0), v.items(), strict=True):
         ax.plot([min(r.values()), max(r.values())], [y_, y_], color="#c9ced4", lw=3, zorder=1)
-        for k, (nm, col) in anchors.items():
+        for k, (_, col) in anchors.items():
             ax.scatter(r[k], y_, s=95, color=col, zorder=3); low = k in ("half", "wages"); ax.text(r[k] + {"half": 0.7, "wages": -0.7}.get(k, 0), y_ - 0.15 if low else y_ + 0.13, f"{r[k]:.1f}", ha={"half": "right", "wages": "left"}.get(k, "center"), va="top" if low else "bottom", fontsize=11, fontweight="bold", color=col, bbox={"facecolor": "white", "edgecolor": "none", "pad": 0.6}, zorder=2)
-            if y_ == 2: ax.text(r[k], y_ + 0.15 if low else y_ + 0.40, nm, ha="center", va="bottom", fontsize=10.5, color=col, linespacing=1.05, bbox={"facecolor": "white", "edgecolor": "none", "pad": 0.6}, zorder=2)
-    ax.set_yticks((2, 1, 0), ["1000 €", "2000 €", "3000 €"], fontsize=11.5); ax.set(xlim=(38, 77), ylim=(-0.45, 3.75), xlabel="miliardi di euro lordi l'anno, somma 2022-2026", ylabel="soglia al mese"); ax.grid(axis="y", visible=False)
-    ax.set_title("Quanto sarebbe costata ogni regola", fontsize=12.5); fig.tight_layout(); save(fig, "07_3_confronto")
+    ax.set_yticks((2, 1, 0), ["1000 €", "2000 €", "3000 €"], fontsize=11.5); ax.set(xlim=(35, 77), ylim=(-0.5, 2.8), xlabel="miliardi di euro lordi l'anno, somma 2022-2026", ylabel="soglia al mese"); ax.grid(axis="y", visible=False)
+    save(fig, "07_3_confronto")
+
+
+def fig073_twenty(d: dict) -> None:
+    """Table as a figure: twenty years (2005-2025) under each of the five anchors, growth of an amount, its purchasing power against the HICP and what a pension of 1000 EUR a month in 2005 costs in 2006-2025 against the price anchor (%)."""
+    f = d["factors"]; H = 1 + pd.DataFrame({y: PEN.anchor_rates(*f.loc[y, ["prices", "wages", "gdp"]]) for y in f.index}).T / 100; assert list(H.index) == list(range(2006, 2026))
+    end, paid, hicp = H.prod(), H.cumprod().sum() * 12, (1 + f.prices / 100).prod(); T = pd.DataFrame({"growth": (end - 1) * 100, "power": (end / hicp - 1) * 100, "cost": (paid / paid["prices"] - 1) * 100})
+    print("07.3 twenty years:", T.round(1).to_dict("index"), "| paid, EUR thousand", paid.round(1).to_dict(), f"| HICP {(hicp - 1) * 100:.1f}")
+    rows = {"prices": ("solo prezzi", INK), "wages": ("solo salari", WAGES_C), "half": ("metà prezzi\ne metà PIL", ITALY_C), "lowest": ("il più basso\ndei tre", EU_C), "highest": ("il più alto\n(Regno Unito)", "#8a5a9e")}
+    fig, ax = plt.subplots(figsize=(5.4, 4.3)); ax.axis("off"); ax.set(xlim=(0, 1), ylim=(-0.5, 5.6)); xs = (0.40, 0.65, 0.90); signed = lambda v: f"{v:+.1f}%".replace("-", "−")
+    for x_, h in zip(xs, ("crescita\nin vent'anni", "potere\nd'acquisto", "spesa\ndello Stato*"), strict=True): ax.text(x_, 5.05, h, fontsize=10.5, color=INK2, ha="center", va="center", linespacing=1.05)
+    for n, (k, (nm, col)) in enumerate(rows.items()):
+        ax.axhline(4.5 - n, color="#c9ced4", lw=0.8); ax.text(0, 4 - n, nm, fontsize=11, color=col, fontweight="bold", va="center", linespacing=1.05)
+        for x_, c in zip(xs, T.columns, strict=True): ax.text(x_, 4 - n, "=" if k == "prices" and c == "cost" else signed(T.loc[k, c]), fontsize=12, color=col, ha="center", va="center")
+    ax.set_title("Vent'anni con ogni regola, 2005-2025", fontsize=12.5); fig.tight_layout(); fig.text(0.03, 0.0, "* somma di vent'anni di pagamenti, rispetto a solo prezzi", fontsize=9.5, color=INK2, va="top"); save(fig, "07_3_ventanni")
+
+
+def fig073_table(d: dict) -> None:
+    """Table as a figure: growth (%) of a pension from December 2021 to January 2025 by amount, rules applied and the four anchors above 2000 EUR a month."""
+    x0 = np.array([1500, 2500, 3000, 5000.0]); four = (2022, 2023, 2024, 2025); a = x0 * 12 / 13
+    for t in four: a = PEN.indexed_rata(a, PEN.INDEX_RULES[t])
+    cols = [("regole\napplicate", INK, (a / (x0 * 12 / 13) - 1) * 100)]
+    for k, (head, _, col) in ANCHORS073.items():
+        b = x0.copy()
+        for t in four: b = PEN.protected_income(b, PEN.INDEX_RULES[t]["rate"], d["anchors"].loc[t, k], 2000)
+        cols.append((head, col, (b / x0 - 1) * 100))
+    print("07.3 table:", {h.replace("\n", " "): v.round(1).tolist() for h, _, v in cols})
+    fig, ax = plt.subplots(figsize=(5.4, 3.5)); ax.axis("off"); ax.set(xlim=(0, 1), ylim=(-0.5, 5.2)); xs = [0.34, 0.50, 0.64, 0.78, 0.92]
+    ax.axvspan(0.26, 0.42, ymax=0.99, color="#e9edf1", zorder=0); ax.text(0, 4.15, "pensione\ndi dic. 2021", fontsize=10.5, color=INK2, va="center"); ax.text(0.71, 4.95, "con la soglia a 2000 euro", fontsize=10.5, color=INK2, ha="center", va="center")
+    for x_, (h, col, v) in zip(xs, cols, strict=True):
+        ax.text(x_, 4.15, h, fontsize=10.5, color=col, fontweight="bold", ha="center", va="center", linespacing=1.05)
+        for n, val in enumerate(v): ax.text(x_, 3 - n, f"+{val:.1f}%", fontsize=11.5, color=col, ha="center", va="center", fontweight="bold" if h.startswith("regole") else "normal")
+    for n, amount in enumerate(x0): ax.text(0, 3 - n, f"{amount:.0f} euro", fontsize=11.5, color=INK, va="center"); ax.axhline(3.5 - n, color="#c9ced4", lw=0.8)
+    ax.set_title("Quanto sarebbe cresciuta una pensione", fontsize=12.5); fig.tight_layout(); save(fig, "07_3_tabella")
 
 
 def cover073(d: dict) -> None:
@@ -1645,7 +1712,7 @@ def checks074(d: dict) -> None:
     for s in ("F", "M"):
         w = PEN.lfs_wide(d["st"], "emp_pct", s, "Y60-64"); print(f"07.4 employed 60-64 {s}:", {y: (round(w.loc[y, ITALY], 1), round(w.loc[y].drop(ITALY).median(), 1)) for y in (2011, 2019, Y074)})
         for win in ((2015, 2019), (2021, 2025)): print(f"07.4 event 60-64 {s} {win}:", {k: round(v, 2) for k, v in PEN.event_gaps(None, w, win).items()})
-        print(f"07.4 profile {Y074} {s}:", PEN.employment_age_profile(d["e"], s, Y074).round(1).to_dict("index"))
+        print(f"07.4 profile {Y074} {s}:", PEN.employment_age_profile(d["e"], s, Y074).astype(float).map(lambda v: float(_r1(v))).to_dict("index"))
     w = PEN.lfs_wide(d["st"], "inac_pct", "F", "Y55-64").loc[Y074]; pop = d["st"].query("sex == 'F' and age == 'Y55-64' and iso3 == @ITALY and year == @Y074").POP.iloc[0]
     print(f"07.4 inactive women 55-64: {w[ITALY]:.1f} against {w.drop(ITALY).median():.1f} = {(w[ITALY] - w.drop(ITALY).median()) / 100 * pop:.0f} thousand")
 
@@ -1665,11 +1732,11 @@ def fig074_employment(d: dict) -> None:
 
 def fig074_generation(d: dict) -> None:
     """The women aged 55-59 in Y074, followed every five years since they were 35-39: employment rate in Italy and in the median member."""
-    g = PEN.employment_by_age(d["e"], "F"); m = PEN.employment_by_age(d["e"], "M"); print("07.4 generation women:", g.infer_objects().round(1).to_dict("index")); print("07.4 generation men, gaps:", m.gap.astype(float).round(1).to_dict())
+    g = PEN.employment_by_age(d["e"], "F"); m = PEN.employment_by_age(d["e"], "M"); h1 = lambda v: float(_r1(v)); print("07.4 generation women:", {y: {"age": r.age, "italy": h1(r.italy), "median": h1(r["median"]), "rank": int(r["rank"]), "n": int(r.n), "gap": h1(r.gap)} for y, r in g.iterrows()}); print("07.4 generation men, gaps:", m.gap.astype(float).map(h1).to_dict())
     x = np.arange(len(g)); fig, ax = plt.subplots(figsize=(5.4, 4.0))
     for c, col, dy, va in (("median", EU_C, 1.3, "bottom"), ("italy", ITALY_C, -1.5, "top")):
         v = g[c].astype(float).to_numpy(); ax.plot(x, v, color=col, lw=2.8 if c == "italy" else 2.2, marker="o", ms=7)
-        for i, k in enumerate(v): ax.text(i, k + dy, f"{k:.1f}", ha="center", va=va, color=col, fontsize=11, fontweight="bold")
+        for i, k in enumerate(v): ax.text(i, k + dy, _r1(k), ha="center", va=va, color=col, fontsize=11, fontweight="bold")
     ax.text(4.3, 86.2, "mediana degli altri 26", color=EU_C, fontsize=11.5, fontweight="bold", ha="right"); ax.text(4.3, 52.6, "Italia", color=ITALY_C, fontsize=11.5, fontweight="bold", ha="right")
     ax.set_xticks(x, [f"{a[1:]}\nnel {y}" for y, a in g.age.items()]); ax.set(ylim=(48, 90), xlim=(-0.4, 4.4), ylabel="donne occupate, %", xlabel="età in quell'anno"); ax.set_title("Le donne che nel 2025 hanno 55-59 anni,\nseguite da quando ne avevano 35-39", fontsize=12.5); fig.tight_layout(); save(fig, "07_4_generazione")
 
@@ -1706,7 +1773,7 @@ def fig074_reform(d: dict) -> None:
 def cover074(d: dict) -> None:
     """Share/preview image 1200x630: employed men and women aged 55-64 in Italy, with the median of the other members in the label."""
     v = {s: PEN.lfs_compare(d["st"], "emp_pct", Y074, s, "Y55-64") for s in ("M", "F")}; print("07.4 cover:", {s: (round(x["italy"], 1), round(x["median"], 1)) for s, x in v.items()})
-    _cover("07_4", "Lavorare dopo i 55 anni: uomini e donne", f"Occupati di 55-64 anni in Italia, {Y074}; tra parentesi la mediana UE", [(f"Uomini (UE {v['M']['median']:.1f}%)", v["M"]["italy"], EU_C), (f"Donne (UE {v['F']['median']:.1f}%)", v["F"]["italy"], ITALY_C)], lambda x: f"{x:.1f}%", 100)
+    _cover("07_4", "Lavorare dopo i 55 anni: uomini e donne", f"Occupati di 55-64 anni in Italia, {Y074}; tra parentesi la mediana degli altri 26 paesi UE", [(f"Uomini (altri 26: {v['M']['median']:.1f}%)", v["M"]["italy"], EU_C), (f"Donne (altri 26: {v['F']['median']:.1f}%)", v["F"]["italy"], ITALY_C)], lambda x: f"{x:.1f}%", 100)
 
 
 # --- Post 07.5: why Italy's pension spending differs from the other members (notebook 49) ---------------------------------------------------
@@ -1732,7 +1799,7 @@ def fig075_survivors(d: dict) -> None:
     f = PEN.survivors_factors(d["e"], d["panel"], Y075); x, y = f.per_100_65plus, f.per_recipient_pct_gdppc; mx, my = x.drop(ITALY).median(), y.drop(ITALY).median(); print(f"07.5 survivors: Italy {x[ITALY]:.1f}, {y[ITALY]:.1f}; medians {mx:.1f}, {my:.1f}")
     fig, ax = plt.subplots(figsize=(5.4, 4.8)); ax.axvline(mx, color=EU_C, lw=1.2, ls="--"); ax.axhline(my, color=EU_C, lw=1.2, ls="--"); o = f.index != ITALY
     ax.scatter(x[o], y[o], s=42, color=PEER_C); ax.scatter(x[ITALY], y[ITALY], s=95, color=ITALY_C, zorder=5); ax.text(x[ITALY] + 1.3, y[ITALY], "Italia", color=ITALY_C, fontsize=12.5, fontweight="bold", va="center")
-    for c, dx, dy, ha in (("ESP", 1.2, 0.3, "left"), ("GRC", -1.2, 0.3, "right"), ("POL", -1.2, 0, "right"), ("LUX", 0, -1.8, "center"), ("LTU", 0, 1.6, "center"), ("SWE", 1.2, -0.6, "left"), ("NLD", 1.2, 0, "left"), ("DEU", 1.2, 0.9, "left")):
+    for c, dx, dy, ha in (("ESP", 1.2, 0.3, "left"), ("GRC", -1.2, 0.3, "right"), ("POL", -1.2, 0, "right"), ("LUX", 0, -1.8, "center"), ("LTU", 0, 1.6, "center"), ("SWE", 1.2, -0.6, "left"), ("NLD", -1.2, 0.7, "right"), ("DEU", 1.2, 0.9, "left")):
         ax.text(x[c] + dx, y[c] + dy, NAMES075[c], fontsize=11, color=INK2, ha=ha, va="center")
     ax.text(mx - 0.7, 1.4, "mediane\ndegli altri 26", color=EU_C, fontsize=11, ha="right", va="center", linespacing=1.1); ax.set(xlim=(0, 55), ylim=(0, 42), xlabel="persone con una reversibilità ogni 100 anziani", ylabel="spesa per ciascuna,\n% del PIL per abitante"); ax.set_title("Reversibilità: poche persone in più,\nimporti molto più alti", fontsize=12.5); fig.tight_layout(); save(fig, "07_5_reversibilita")
 
@@ -1751,13 +1818,13 @@ def fig075_funds(d: dict) -> None:
 def fig075_tests(d: dict) -> None:
     """The gap from the median of the other members before and after each explanation, points of GDP; the pairs differ by year and sample, so they are never added up."""
     g = d["tests"].gap.unstack()[["before", "after"]]; print("07.5 tests:", g.round(2).to_dict("index"))
-    rows = [("assistance", "Senza l'assistenza\nitaliana"), ("survivors", "Senza la reversibilità,\nin tutti i paesi"), ("funds_no_tfr", "Con le pensioni\nprivate"), ("taxes", "Tolte le tasse")]
+    rows = [("assistance", "Senza l'assistenza\nitaliana"), ("survivors", "Senza la reversibilità,\nin tutti i paesi"), ("funds_no_tfr", "Con le pensioni private,\nsenza il TFR italiano"), ("taxes", "Tolte le tasse")]
     fig, ax = plt.subplots(figsize=(5.4, 4.7))
     for i, (k, _) in enumerate(rows):
         yy = len(rows) - 1 - i
         for v, dy, col, w in ((g.before[k], 0.2, PEER_C, "normal"), (g.after[k], -0.2, ITALY_C, "bold")): ax.barh(yy + dy, v, height=0.36, color=col); ax.text(v + 0.1, yy + dy, f"{v:.1f}", va="center", fontsize=11.5, color=INK2 if col == PEER_C else col, fontweight=w)
     ax.text(0.12, len(rows) - 0.8, "prima", va="center", fontsize=11, color=INK); ax.text(0.12, len(rows) - 1.2, "dopo", va="center", fontsize=11, color="white", fontweight="bold")
-    ax.set_yticks(range(len(rows)), [n for _, n in rows][::-1]); ax.set(xlim=(0, 7), xlabel="distanza dalla mediana, punti di PIL"); ax.grid(axis="y", visible=False); ax.set_title("Quanto resta della distanza\ndopo ogni spiegazione", fontsize=12.5); fig.tight_layout(); save(fig, "07_5_prove")
+    ax.set_yticks(range(len(rows)), [n for _, n in rows][::-1]); ax.set(xlim=(0, 7), xlabel="distanza dalla mediana, punti di PIL"); ax.grid(axis="y", visible=False); ax.set_title("Quanto resta della distanza\ndopo ogni spiegazione, una alla volta", fontsize=12.5); fig.tight_layout(); save(fig, "07_5_prove")
 
 
 def fig075_contributions(d: dict) -> None:
@@ -1826,7 +1893,7 @@ if __name__ == "__main__":
         checks072(d072); fig072_classes(d072); fig072_concentration(d072); fig072_concentration_sex(d072); fig072_areas(d072); fig072_cumulo(d072); fig072_age(d072); fig072_regions(d072); fig072_real(d072); cover072(d072)
     if not only or "07.3" in only:
         d073 = data073()
-        fig073_cost(d073); fig073_path(d073); fig073_factors(d073); fig073_compare(d073); cover073(d073)
+        fig073_cost(d073); fig073_path(d073); fig073_wages(d073); fig073_factors(d073); fig073_twenty(d073); fig073_compare(d073); fig073_table(d073); cover073(d073)
     if not only or "07.4" in only:
         d074 = data074()
         checks074(d074); fig074_employment(d074); fig074_generation(d074); fig074_age(d074); fig074_channels(d074); fig074_reform(d074); cover074(d074)

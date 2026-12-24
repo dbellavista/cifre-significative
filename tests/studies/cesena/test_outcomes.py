@@ -57,27 +57,51 @@ def test_summarize_comprensorio_spillovers_identities():
     assert len(by_muni) == 2
 
 
+def _uni_row(year: int, comune_id: str, students: float, stem: float, graduates: float) -> dict:
+    return {"calendar_year": year, "comune_id": comune_id, "students_total": students, "stem_share": stem, "ict_share": 0.0,
+            "engineering_share": 0.0, "psychology_share": 0.0, "graduates_total": graduates}
+
+
 def test_summarize_university_benchmarks():
     from cifresignificative.studies.cesena.analysis.outcomes import (
         summarize_university_benchmarks,
     )
 
+    # Cesena, three larger seats and Carpi with a few dozen students; an older year with different numbers
     uni_df = pd.DataFrame([
-        {"calendar_year": 2024, "comune_id": "040007", "comune_name": "Cesena", "students_total": 4700.0, "students_stem": 3100.0, "students_ict": 640.0, "students_engineering": 2000.0, "students_psychology": 1400.0, "stem_share": 0.66, "ict_share": 0.136, "engineering_share": 0.425, "psychology_share": 0.298, "graduates_total": 1100.0},
-        {"calendar_year": 2024, "comune_id": "040012", "comune_name": "Forlì", "students_total": 6500.0, "students_stem": 1100.0, "students_ict": 0.0, "students_engineering": 1100.0, "students_psychology": 0.0, "stem_share": 0.17, "ict_share": 0.0, "engineering_share": 0.17, "psychology_share": 0.0, "graduates_total": 1700.0},
-        {"calendar_year": 2024, "comune_id": "099014", "comune_name": "Rimini", "students_total": 4500.0, "students_stem": 650.0, "students_ict": 0.0, "students_engineering": 0.0, "students_psychology": 0.0, "stem_share": 0.14, "ict_share": 0.0, "engineering_share": 0.0, "psychology_share": 0.0, "graduates_total": 1200.0},
+        _uni_row(2025, "040007", 4800.0, 0.66, 1100.0), _uni_row(2025, "040012", 6500.0, 0.17, 1700.0),
+        _uni_row(2025, "099014", 4500.0, 0.14, 1200.0), _uni_row(2025, "039014", 3600.0, 0.24, 800.0),
+        _uni_row(2025, "036005", 40.0, 0.90, 10.0),
+        _uni_row(2024, "040007", 4700.0, 0.60, 1000.0), _uni_row(2024, "040012", 6000.0, 0.20, 1500.0),
     ])
-    demo_df = pd.DataFrame([
-        {"comune_id": "040007", "year": 2024, "pop_total": 96000.0},
-        {"comune_id": "040012", "year": 2024, "pop_total": 117000.0},
-        {"comune_id": "099014", "year": 2024, "pop_total": 150000.0},
-    ])
+    pop = {"040007": 96000.0, "040012": 117000.0, "099014": 150000.0, "039014": 156000.0, "036005": 73000.0}
+    demo_df = pd.DataFrame([{"comune_id": c, "year": y, "pop_total": v * (1.0 if y == 2025 else 0.5)} for c, v in pop.items() for y in (2024, 2025)])
 
-    bench = summarize_university_benchmarks(uni_df, demo_df, focal_id="040007", core_only=False, year=2024)
-    assert not bench.empty
-    assert "stem_share" in set(bench["metric"])
-    stem_row = bench[bench["metric"] == "stem_share"].iloc[0]
-    assert stem_row["cesena"] == 0.66
-    assert stem_row["gap"] > 0
+    def bench(**kw):
+        return summarize_university_benchmarks(uni_df, demo_df, focal_id="040007", core_only=False, **kw).set_index("metric")
 
-
+    # Default: the latest year, and the median leaves Cesena out (with it the STEM median would be 0.24, not 0.205)
+    b = bench()
+    assert set(b["year"]) == {2025} and b.loc["stem_share", "n_peers"] == 4
+    assert b.loc["stem_share", "cesena"] == 0.66
+    assert np.isclose(b.loc["stem_share", "peer_median"], np.median([0.17, 0.14, 0.24, 0.90]))
+    assert np.isclose(b.loc["stem_share", "gap"], 0.66 - 0.205)
+    # Per-thousand figures: students and graduates over the population of the same year
+    assert np.isclose(b.loc["students_per_1k_hab", "cesena"], 4800.0 / 96000.0 * 1000.0)
+    assert np.isclose(b.loc["students_per_1k_hab", "peer_median"], np.median([6500 / 117, 4500 / 150, 3600 / 156, 40 / 73]))
+    assert np.isclose(b.loc["graduates_per_1k_hab", "cesena"], 1100.0 / 96000.0 * 1000.0)
+    # A minimum size drops the tiny seat from the peers, never the focal city
+    b = bench(min_students=1000)
+    assert b.loc["stem_share", "n_peers"] == 3 and np.isclose(b.loc["stem_share", "peer_median"], 0.17)
+    # An explicit year uses that year's students and population
+    b = bench(year=2024)
+    assert set(b["year"]) == {2024} and np.isclose(b.loc["students_per_1k_hab", "cesena"], 4700.0 / 48000.0 * 1000.0)
+    # Fallback: a year absent from the summary gives the latest year, with that year's population (not NaN)
+    b = bench(year=2031)
+    assert set(b["year"]) == {2025} and np.isclose(b.loc["students_per_1k_hab", "cesena"], 50.0)
+    assert np.isfinite(b.loc["graduates_per_1k_hab", "peer_median"]) and b.loc["students_per_1k_hab", "formatted_cesena"] == "50.0"
+    # Population missing for the latest year: the latest earlier population is used
+    b = summarize_university_benchmarks(uni_df, demo_df[demo_df["year"] == 2024], focal_id="040007", core_only=False).set_index("metric")
+    assert np.isclose(b.loc["students_per_1k_hab", "cesena"], 4800.0 / 48000.0 * 1000.0)
+    # No focal row in the year: empty result
+    assert summarize_university_benchmarks(uni_df[uni_df["comune_id"] != "040007"], demo_df, focal_id="040007", core_only=False).empty

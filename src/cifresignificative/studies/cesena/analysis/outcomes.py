@@ -355,19 +355,29 @@ def summarize_university_benchmarks(
     demo_df: pd.DataFrame,
     focal_id: str = CESENA,
     core_only: bool = True,
-    year: int = 2024,
+    year: int | None = None,
+    min_students: float | None = None,
 ) -> pd.DataFrame:
-    """Benchmark university higher education metrics (students, STEM/ICT specialisation, graduates) for focal municipality against peers."""
+    """Benchmark university metrics (students, STEM/ICT specialisation, graduates) for the focal municipality against peers.
+
+    `year` is the first calendar year of the academic year (2025 = 2025/26); None, or a year absent from the summary, means the
+    latest year in it. Population is taken for the same year as the students (the latest earlier year when that one is missing), so
+    the per-thousand figures never mix a year of students with no population. The peer median always excludes the focal
+    municipality; `min_students` also drops peers below that number of students in the year (a share computed on a few dozen
+    students describes single courses, not a city). Each row carries the `year` used and the number of peers in the median.
+    MUR counts are floors (`mur_ustat.missing_sex_cells`), so close ranks and small gaps are not sharp.
+    """
+    years = set(uni_summary_df["calendar_year"])
+    if year is None or year not in years:
+        year = int(uni_summary_df["calendar_year"].max())
+    pop_years = demo_df.loc[(demo_df["year"] <= year) & demo_df["pop_total"].notna(), "year"]
+    pop_year = int(pop_years.max()) if len(pop_years) else year
     pop_map = (
-        demo_df[demo_df["year"] == year][["comune_id", "pop_total"]]
+        demo_df[demo_df["year"] == pop_year][["comune_id", "pop_total"]]
         .drop_duplicates("comune_id")
         .set_index("comune_id")["pop_total"]
     )
     df = uni_summary_df[uni_summary_df["calendar_year"] == year].copy()
-    if df.empty:
-        # Fall back to latest available year
-        latest = uni_summary_df["calendar_year"].max()
-        df = uni_summary_df[uni_summary_df["calendar_year"] == latest].copy()
 
     df["pop"] = df["comune_id"].map(pop_map)
     df["students_per_1k_hab"] = df["students_total"] / df["pop"].replace(0, np.nan) * 1000.0
@@ -382,6 +392,8 @@ def summarize_university_benchmarks(
     if core_only:
         core_ids = {cid for cid, c in COMUNI_BY_ID.items() if c.core_peer and cid != focal_id}
         peers = peers[peers["comune_id"].isin(core_ids)]
+    if min_students is not None:
+        peers = peers[peers["students_total"] >= min_students]
 
     metrics = [
         ("students_total", "Total University Students Enrolled", "{:,.0f}"),
@@ -403,6 +415,8 @@ def summarize_university_benchmarks(
         rows.append({
             "metric": m_col,
             "label": m_label,
+            "year": year,
+            "n_peers": int(peers[m_col].notna().sum()) if m_col in peers.columns else 0,
             "cesena": f_val,
             "peer_median": p_med,
             "gap": gap,

@@ -816,7 +816,8 @@ def view_outcomes(panel: pd.DataFrame) -> None:
         )
     )
     uni_s = university_summary_df()
-    y24 = uni_s[uni_s["calendar_year"] == 2024].sort_values("stem_share", ascending=False)
+    uni_year = int(uni_s["calendar_year"].max())
+    y24 = uni_s[uni_s["calendar_year"] == uni_year].sort_values("stem_share", ascending=False)
     fig_uni = C.bars_fig(
         y24.set_index("comune_name")[["stem_share", "ict_share"]].rename(
             columns={
@@ -828,7 +829,7 @@ def view_outcomes(panel: pd.DataFrame) -> None:
             tr("STEM student share (%)", "Quota studenti STEM (%)"): C.ITALY_C,
             tr("Computer Science / ICT share (%)", "Quota Informatica / ICT (%)"): C.PEER_C,
         },
-        tr("STEM and ICT Specialisation across Emilia-Romagna University Poles (2024)", "Specializzazione STEM e ICT nei Poli Universitari ER (2024)"),
+        tr(f"STEM and ICT Specialisation across Emilia-Romagna University Poles ({uni_year}/{(uni_year + 1) % 100:02d})", f"Specializzazione STEM e ICT nei Poli Universitari ER ({uni_year}/{(uni_year + 1) % 100:02d})"),
         xlabel="Percentage (%)",
     )
     chart_with_table(fig_uni, uni_s, "cesena_mur_university_summary")

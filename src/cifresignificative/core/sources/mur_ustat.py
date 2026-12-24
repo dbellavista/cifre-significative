@@ -4,6 +4,12 @@ Provides course-level and disciplinary-group student enrolments and graduation f
 of the Italian Ministry of University and Research (MUR - Ufficio Statistica e Studi, https://dati-ustat.mur.gov.it).
 Enables sub-national university benchmarking across the Emilia-Romagna campus network (UniBo multifold campus:
 Cesena, Forlì, Ravenna, Rimini, Bologna; UNIFE Ferrara; UNIPR Parma; UNIMORE Modena & Reggio Emilia; UCSC/PoliMi Piacenza).
+
+Suppression floor: the files have one row per course, degree class and sex, and no row below `SUPPRESSION_FLOOR` (the smallest
+count in every file is 6). A course-class with fewer than six students (or graduates) of one sex has no row for that sex, so every
+sum of these rows is a floor, not an exact total, and shares by sex are biased against the smaller sex. `missing_sex_cells` counts
+the course-class cells published for one sex only: each hides 0 to `SUPPRESSION_FLOOR - 1` people. A cell below the floor for both
+sexes is absent altogether and cannot be counted.
 """
 import sys
 import unicodedata
@@ -64,6 +70,9 @@ DISCIPLINARY_GROUPS: dict[int, str] = {
     15: "Scienze motorie e sportive",
 }
 
+# Smallest count published in the enrolment and graduate files: a course-class-sex cell below it has no row
+SUPPRESSION_FLOOR = 6
+
 # Macro categories
 STEM_GROUP_IDS = {9, 10, 11, 12, 13}
 ICT_GROUP_IDS = {10}
@@ -111,7 +120,11 @@ def fetch(force: bool = False) -> Path:
 
 
 def load_enrolments(comuni_ids: set[str] | tuple[str, ...] | list[str] | None = None, raw_dir: Path = RAW_DIR) -> pd.DataFrame:
-    """Load course-level student enrolments for target municipalities (academic years 2010/2011 to 2025/2026)."""
+    """Load course-level student enrolments for target municipalities (academic years 2010/2011 to 2025/2026).
+
+    One row per course, degree class and sex, as in the source (the sex column is not kept). Rows below `SUPPRESSION_FLOOR` are
+    absent from the source, so sums of `students` are floors: see `missing_sex_cells` for the size of the gap.
+    """
     target = set(ALL_COMUNI_IDS) if comuni_ids is None else set(comuni_ids)
     frames = []
 
@@ -164,7 +177,10 @@ def load_enrolments(comuni_ids: set[str] | tuple[str, ...] | list[str] | None = 
 
 
 def load_graduates(comuni_ids: set[str] | tuple[str, ...] | list[str] | None = None, raw_dir: Path = RAW_DIR) -> pd.DataFrame:
-    """Load graduate counts by municipality for target municipalities (calendar years 2010 to 2025)."""
+    """Load graduate counts by municipality for target municipalities (calendar years 2010 to 2025).
+
+    Same suppression floor as the enrolments: sums of `graduates` are floors (`missing_sex_cells(kind="graduates")`).
+    """
     target = set(ALL_COMUNI_IDS) if comuni_ids is None else set(comuni_ids)
     frames = []
 
@@ -215,6 +231,52 @@ def load_graduates(comuni_ids: set[str] | tuple[str, ...] | list[str] | None = N
             )
 
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+
+
+# Raw layout per file for `missing_sex_cells`: (year column, municipality column, municipality is a name, sex column, cell keys)
+_CELL_LAYOUT = {
+    "enrolments": ("AnnoA", "SedeC", False, "Sesso", ["AteneoCOD", "GruppoCODICE", "ClasseNUMERO", "CorsoNOME"]),
+    "laureati_2018_2025.csv": ("ANNO_LAUREA", "COMUNE", True, "ID_SESSO", ["COD_Ateneo", "NUMERO", "NOME_CORSO"]),
+    "laureati_2010_2017.csv": ("AnnoS", "SedeC", True, "Sesso", ["AteneoCOD", "ClasseNUMERO", "CorsoNOME"]),
+}
+
+
+def missing_sex_cells(
+    comuni_ids: set[str] | tuple[str, ...] | list[str] | None = None, raw_dir: Path = RAW_DIR, kind: str = "enrolments",
+) -> pd.DataFrame:
+    """Count the course-class cells published for one sex only, per municipality and year (`kind`: "enrolments" or "graduates").
+
+    Each such cell hides between 0 and `SUPPRESSION_FLOOR - 1` people of the other sex, so a published total `t` with `k` cells
+    lies between `t` and `t + max_hidden` (`max_hidden = k * (SUPPRESSION_FLOOR - 1)`). This is a bound on the visible gaps only:
+    a course-class below the floor for both sexes has no row at all. A municipality-year with no such cell has no row here.
+    """
+    if kind not in ("enrolments", "graduates"):
+        raise ValueError(f"kind must be 'enrolments' or 'graduates', not {kind!r}")
+    target = set(ALL_COMUNI_IDS) if comuni_ids is None else set(comuni_ids)
+    names = [f for f in FILES if f.startswith("iscritti" if kind == "enrolments" else "laureati")]
+    frames = []
+    for fname in names:
+        p = raw_dir / fname
+        if not p.exists():
+            continue
+        year_col, muni_col, by_name, sex_col, keys = _CELL_LAYOUT.get(fname, _CELL_LAYOUT["enrolments"])
+        df = pd.read_csv(p, sep=";", encoding="latin1", low_memory=False)
+        muni = df[muni_col].astype(str)
+        df["comune_id"] = muni.apply(_canon_name).map(MUNI_NAME_TO_ID) if by_name else muni.str.strip().apply(format_comune_id)
+        df = df[df["comune_id"].isin(target)]
+        if df.empty:
+            continue
+        # The same course can be spelled with different capitals in its two sex rows (2025/26: "Tecnologie dei Sistemi Informatici")
+        course = df[keys[-1]].astype(str).str.casefold().str.split().str.join(" ")
+        df = df.assign(calendar_year=df[year_col].astype(str).str[:4].astype(int), **{keys[-1]: course})
+        sexes = df.groupby(["calendar_year", "comune_id", *keys])[sex_col].nunique()
+        frames.append((sexes == 1).groupby(level=["calendar_year", "comune_id"]).sum().rename("cells_missing_sex").reset_index())
+    if not frames:
+        return pd.DataFrame(columns=["calendar_year", "comune_id", "cells_missing_sex", "max_hidden"])
+    out = pd.concat(frames, ignore_index=True)
+    out = out[out["cells_missing_sex"] > 0].astype({"cells_missing_sex": int})
+    out["max_hidden"] = out["cells_missing_sex"] * (SUPPRESSION_FLOOR - 1)
+    return out.sort_values(["calendar_year", "comune_id"], ignore_index=True)
 
 
 def summarize_university_poles(comuni_ids: set[str] | tuple[str, ...] | list[str] | None = None, raw_dir: Path = RAW_DIR) -> pd.DataFrame:

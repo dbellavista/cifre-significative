@@ -40,6 +40,7 @@ Un articolo per risultato; i numeri citati si ricalcolano con il codice di quest
 | Cesena edition | [Cesena spende poco e offre molti servizi?](https://danielebellavista.substack.com/p/cesena-spende-poco-e-offre-molti) | `studies/cesena/notebooks/01_fiscal_policy.ipynb` |
 | Significant Figures (Cesena) | [Does Cesena spend little and offer many services?](https://danielebellavista.substack.com/p/does-cesena-spend-little-and-offer) | `studies/cesena/notebooks/01_fiscal_policy.ipynb` |
 | Cesena edition | [Quanto cresce il lavoro a Cesena? Dipende da tre settori](https://danielebellavista.substack.com/p/quanto-cresce-il-lavoro-a-cesena) | `studies/cesena/notebooks/03_real_economy_shift_share.ipynb` |
+| Cesena edition | [Che cosa si studia a Cesena](https://danielebellavista.substack.com/p/che-cosa-si-studia-a-cesena) | `studies/cesena/notebooks/04_income_demography.ipynb` |
 
 ## Cosa c'è
 | cartella | contenuto |

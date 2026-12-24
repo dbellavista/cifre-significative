@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 from matplotlib.colors import LinearSegmentedColormap
 
-from cifresignificative.studies.italy_productivity.analysis.data import (
+from cifresignificative.core.comparison import (
     BENCHMARKS,
     EU27_ISO3,
     ITALY,

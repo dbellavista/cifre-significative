@@ -9,7 +9,7 @@ import pandas as pd
 from scipy import stats
 
 from cifresignificative.core.geo import CESENA, COMUNI_BY_ID, CORE_PEER_IDS
-from cifresignificative.core.sources import inps_osservatorio
+from cifresignificative.core.sources import inps_osservatorio, mur_ustat
 from cifresignificative.studies.cesena.analysis.economy import (
     register_vs_inps,
     sector_size_swing,
@@ -636,6 +636,19 @@ def _outcomes(c: _Claims, p: Path) -> None:
         c.add(f"uni_{tag}", y.loc[CESENA, col] * 100, share(y.loc[CESENA, col] * 100), "04", "2025/26", src, rk, n)
     c.add("uni_ict_students", y.loc[CESENA, "students_ict"], num(y.loc[CESENA, "students_ict"], 0), "04", "2025/26", src)
     c.add("uni_grads", y.loc[CESENA, "graduates_total"], num(y.loc[CESENA, "graduates_total"], 0), "04", "2025", src)
+    # ICT and engineering together: the interclass computing course files each student under the degree class they pick
+    big = y[y["students_total"] >= 1000]
+    rk, n = _rank(big["ict_share"] + big["engineering_share"])
+    c.add("uni_ict_engineering", (y.loc[CESENA, "ict_share"] + y.loc[CESENA, "engineering_share"]) * 100, share((y.loc[CESENA, "ict_share"] + y.loc[CESENA, "engineering_share"]) * 100), "04", "2025/26", src, rk, n)
+    # Suppression floor: no course-class-sex cell below six is published, so the counts are floors (needs the raw files)
+    if (mur_ustat.RAW_DIR / "iscritti_2019_2025.csv").exists() and (mur_ustat.RAW_DIR / "iscritti_2010_2015.csv").exists():
+        src_raw = "data/raw/mur_ustat (cells published for one sex only, times five)"
+        hid = mur_ustat.missing_sex_cells([CESENA]).set_index("calendar_year")["max_hidden"]
+        c.add("students_floor_max", hid.get(2025, 0), num(hid.get(2025, 0), 0), "04", "2025/26", src_raw)
+        c.add("students_floor_max_2010", hid.get(2010, 0), num(hid.get(2010, 0), 0), "04", "2010/11", src_raw)
+        if (mur_ustat.RAW_DIR / "laureati_2018_2025.csv").exists():
+            hid_g = mur_ustat.missing_sex_cells([CESENA], kind="graduates").set_index("calendar_year")["max_hidden"]
+            c.add("uni_grads_floor_max", hid_g.get(2025, 0), num(hid_g.get(2025, 0), 0), "04", "2025", src_raw)
 
     # Housing
     om = pd.read_parquet(p / "omi_quotations_municipal.parquet")
