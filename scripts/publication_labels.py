@@ -140,3 +140,16 @@ EN.update({  # post 05: contractual wages and inflation
     "Salari contrattuali\ndietro i prezzi": "Contractual wages\nbehind prices", "Dicembre 2021 - dicembre 2024": "December 2021 - December 2024",
     "Salari contrattuali": "Contractual wages", "Prezzi al consumo": "Consumer prices",
 })
+EN.update({  # post 06: the employment gap
+    "Uomini: −3.8 punti": "Men: −3.8 points", "Donne: −17.0 punti": "Women: −17.0 points",
+    "Tasso di occupazione 20-64, secondo trimestre 2026 (%)": "Employment rate 20-64, second quarter 2026 (%)",
+    "Occupazione degli uomini meno quella delle donne\n20-64 anni, dati trimestrali": "Men's employment rate minus women's\nages 20-64, quarterly data",
+    "Part-time involontario, 2025\n(% delle donne in part-time)": "Involuntary part-time, 2025\n(% of women in part-time)",
+    "Donne in part-time\n(% delle occupate)": "Women in part-time\n(% of employed women)", "Donne tra i dirigenti\n(% dei dirigenti)": "Women among managers\n(% of managers)",
+    "Pensioni delle donne\npiù basse, 2025 (%)": "Gender pension gap,\n2025 (%)",
+    "Occupazione delle donne 20-64, 2024 (%)": "Women's employment rate 20-64, 2024 (%)", "Divario retributivo orario (%)": "Hourly pay gap (%)",
+    "Meno donne occupate, divario misurato più basso": "Fewer women employed, smaller measured gap",
+    "Mediana degli altri 26": "Median of the other 26", "Mediana degli altri": "Median of the others",
+    "Mediana\n6.6": "Median\n6.6", "Italia 18.9": "Italy 18.9", "Punti percentuali": "Percentage points",
+    "Un divario femminile": "A gap among women", "Donne occupate 20-64, 2° trim. 2026": "Women employed 20-64, Q2 2026",
+})

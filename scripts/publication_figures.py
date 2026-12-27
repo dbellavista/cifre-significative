@@ -4,7 +4,7 @@ Figures are drawn for a phone screen (narrow, large text, few labels); see apply
 
 Usage: uv run python scripts/publication_figures.py [00 ... 07.5]   -> figures/NN_name.png; the numbers quoted in
 the post are printed so they can be re-checked against the notebooks before publishing.
-Add --lang en for published posts 00-05; --out PATH overrides the figure directory.
+Add --lang en for published posts 00-06; --out PATH overrides the figure directory.
 """
 import argparse
 import textwrap
@@ -1516,7 +1516,7 @@ def fig073_path(d: dict) -> None:
     for x_, up in ((1500, False), (2500, True), (3000, False), (4000, False), (5000, False)):
         y_ = float(np.interp(x_, x0, g)); ax.plot([x_, x_], [0, y_], color=ITALY_C, lw=1.1, ls=(0, (3, 3)), zorder=1); ax.scatter(x_, y_, s=75, color=ITALY_C, zorder=4); ax.text(x_ + (190 if up else 0), y_ + (0.75 if up else -0.8), f"+{y_:.1f}%", ha="center", va="bottom" if up else "top", fontsize=10.5, color=ITALY_C, fontweight="bold", bbox={"facecolor": SURFACE, "edgecolor": "none", "pad": 0.8}, zorder=3)
     ax.axvline(l21, color=EU_C, lw=1.3, ls=":")
-    for dx, tx, ha in ((-60, "← metà del\nreddito", "right"), (60, "metà del →\nreddito", "left")): ax.text(l21 + dx, 26.2, tx, fontsize=9.5, color=EU_C, ha=ha, va="center", linespacing=1.05)
+    ax.text(l21 + 70, 26.6, "50% reddito di pensione", fontsize=11, color=EU_C, ha="left", va="center")
     ax.set(xlim=(500, 6000), ylim=(0, 28.5), yticks=[0, 5, 10, 15, 20, 25], xlabel="pensione al mese a dicembre 2021, euro lordi", ylabel="crescita fino a gen. 2025, %"); ax.set_xticks([1500, 2500, 3000, 4000, 5000]); ax.tick_params(axis="x", labelcolor=ITALY_C, labelsize=10); ax.grid(axis="x", visible=False); ax.set_title("Quanto è cresciuta una pensione, 2021-2025", fontsize=12.5); fig.tight_layout(); save(fig, "07_3_percorso")
 
 
@@ -1634,7 +1634,7 @@ def fig073_factors(d: dict) -> None:
 
 
 ANCHORS073 = {  # anchor: (table header, legend text, colour); the lowest of three at 2000 EUR is the "Regola del più basso": disclosed in the notes of the post
-    "lowest": ("il più\nbasso", "il più basso tra prezzi, salari e PIL reale", EU_C), "half": ("metà\ne metà", "metà prezzi e metà PIL reale (Grecia)", ITALY_C),
+    "lowest": ("il più\nbasso", "il più basso tra prezzi, salari e PIL reale", EU_C), "half": ("1/2 prezzi\n1/2 PIL", "1/2 prezzi e 1/2 PIL reale (Grecia)", ITALY_C),
     "wages": ("solo\nsalari", "solo salari", WAGES_C), "highest": ("il più\nalto", "il più alto tra prezzi, salari e 2.5% (Regno Unito)", "#8a5a9e")}
 
 
@@ -1655,18 +1655,37 @@ def fig073_compare(d: dict) -> None:
     save(fig, "07_3_confronto")
 
 
+RULES073 = {"prices": ("solo prezzi", INK), "wages": ("solo salari", WAGES_C), "half": ("1/2 prezzi, 1/2 PIL", ITALY_C), "lowest": ("il più basso dei tre", EU_C), "highest": ("il più alto", "#8a5a9e")}  # row label and colour of the tables of post 07.3
+
+
+def _compact_table(name: str, title: str, corner: str, heads: list[tuple[str, str]], rows: list[tuple[str, str]], cells: list[list[str]], xs: list[float], by_col: bool = False, shade: int | None = None, span: tuple[str, int, int] | None = None) -> None:
+    """Compact table saved as an image (Substack has no tables). `heads` and `rows` are (text, colour); a cell takes the colour of its row, or of its column with `by_col`; `xs` are the right edges of the columns in inches of a 5.4-inch width, `shade` a column in bold on a grey band, `span` a header over columns (text, first, last)."""
+    row, head, top = 0.29, 0.42, 0.36 + (0.27 if span else 0.0); base = top + head; h = base + row * len(rows)
+    fig = plt.figure(figsize=(5.4, h)); ax = fig.add_axes((0, 0, 1, 1)); ax.axis("off"); ax.set(xlim=(0, 5.4), ylim=(h, 0)); ax.text(0.03, 0.13, title, fontsize=12.5, fontweight="bold", color=INK, va="center")
+    if shade is not None: ax.fill_between([xs[shade] - 0.92, xs[shade] + 0.07], 0.36, h, color="#e9edf1", lw=0, zorder=0)
+    if span: x0, x1 = xs[span[1] - 1] + 0.14, xs[span[2]]; ax.text((x0 + x1) / 2, top - 0.13, span[0], fontsize=11, color=INK2, ha="center", va="center"); ax.plot([x0, x1], [top, top], color="#c9ced4", lw=0.8)
+    ax.text(0.03, base - 0.10, corner, fontsize=11, color=INK2, va="baseline", linespacing=1.05)
+    for x_, (t, col) in zip(xs, heads, strict=True): ax.text(x_, base - 0.10, t, fontsize=11, color=col, ha="right", va="baseline", linespacing=1.05, fontweight="normal" if col == INK2 else "bold")
+    for r, ((label, col), vals) in enumerate(zip(rows, cells, strict=True)):
+        y_ = base + row * (r + 0.5); ax.plot([0, 5.4], [base + row * r] * 2, color=INK2 if r == 0 else "#c9ced4", lw=0.8, zorder=1); ax.text(0.03, y_, label, fontsize=11, color=col, va="center_baseline", fontweight="normal" if by_col else "bold")
+        for n, (x_, t) in enumerate(zip(xs, vals, strict=True)): ax.text(x_, y_, t, fontsize=11, color=heads[n][1] if by_col else col, ha="right", va="center_baseline", fontweight="bold" if n == shade else "normal")
+    save(fig, name)
+
+
 def fig073_twenty(d: dict) -> None:
     """Table as a figure: twenty years (2005-2025) under each of the five anchors, growth of an amount, its purchasing power against the HICP and what a pension of 1000 EUR a month in 2005 costs in 2006-2025 against the price anchor (%)."""
     f = d["factors"]; H = 1 + pd.DataFrame({y: PEN.anchor_rates(*f.loc[y, ["prices", "wages", "gdp"]]) for y in f.index}).T / 100; assert list(H.index) == list(range(2006, 2026))
     end, paid, hicp = H.prod(), H.cumprod().sum() * 12, (1 + f.prices / 100).prod(); T = pd.DataFrame({"growth": (end - 1) * 100, "power": (end / hicp - 1) * 100, "cost": (paid / paid["prices"] - 1) * 100})
     print("07.3 twenty years:", T.round(1).to_dict("index"), "| paid, EUR thousand", paid.round(1).to_dict(), f"| HICP {(hicp - 1) * 100:.1f}")
-    rows = {"prices": ("solo prezzi", INK), "wages": ("solo salari", WAGES_C), "half": ("metà prezzi\ne metà PIL", ITALY_C), "lowest": ("il più basso\ndei tre", EU_C), "highest": ("il più alto\n(Regno Unito)", "#8a5a9e")}
-    fig, ax = plt.subplots(figsize=(5.4, 4.3)); ax.axis("off"); ax.set(xlim=(0, 1), ylim=(-0.5, 5.6)); xs = (0.40, 0.65, 0.90); signed = lambda v: f"{v:+.1f}%".replace("-", "−")
-    for x_, h in zip(xs, ("crescita\nin vent'anni", "potere\nd'acquisto", "spesa\ndello Stato*"), strict=True): ax.text(x_, 5.05, h, fontsize=10.5, color=INK2, ha="center", va="center", linespacing=1.05)
-    for n, (k, (nm, col)) in enumerate(rows.items()):
-        ax.axhline(4.5 - n, color="#c9ced4", lw=0.8); ax.text(0, 4 - n, nm, fontsize=11, color=col, fontweight="bold", va="center", linespacing=1.05)
-        for x_, c in zip(xs, T.columns, strict=True): ax.text(x_, 4 - n, "=" if k == "prices" and c == "cost" else signed(T.loc[k, c]), fontsize=12, color=col, ha="center", va="center")
-    ax.set_title("Vent'anni con ogni regola, 2005-2025", fontsize=12.5); fig.tight_layout(); fig.text(0.03, 0.0, "* somma di vent'anni di pagamenti, rispetto a solo prezzi", fontsize=9.5, color=INK2, va="top"); save(fig, "07_3_ventanni")
+    signed = lambda v: f"{v:+.1f}%".replace("-", "−")
+    T = T.loc[list(RULES073)]; _compact_table("07_3_ventanni", "Vent'anni con ogni regola, 2005-2025", "", [(h, INK2) for h in ("crescita", "potere\nd'acquisto", "spesa dello\nStato")], list(RULES073.values()), [["riferimento" if k == "prices" and c == "cost" else signed(T.loc[k, c]) for c in T.columns] for k in T.index], [3.05, 4.15, 5.35])
+
+
+def fig073_rates(d: dict) -> None:
+    """Table as a figure: the January rate 2022-2026 under each of the five anchors (%), the one applied above the threshold, and the five compounded."""
+    R = d["anchors"]; tot = ((1 + R / 100).prod() - 1) * 100; print("07.3 January rates:", R.round(2).to_dict("list"), "| compounded", tot.round(1).to_dict())
+    V = pd.concat([R.T, tot.rename("tot")], axis=1).loc[list(RULES073)]
+    _compact_table("07_3_gennaio", "L'aumento di gennaio con ogni regola", "", [(str(t), INK2) for t in R.index] + [("totale", INK2)], list(RULES073.values()), [[f"{v:.1f}%" for v in r] for r in V.to_numpy()], [2.42, 2.98, 3.54, 4.10, 4.66, 5.35])
 
 
 def fig073_table(d: dict) -> None:
@@ -1679,13 +1698,8 @@ def fig073_table(d: dict) -> None:
         for t in four: b = PEN.protected_income(b, PEN.INDEX_RULES[t]["rate"], d["anchors"].loc[t, k], 2000)
         cols.append((head, col, (b / x0 - 1) * 100))
     print("07.3 table:", {h.replace("\n", " "): v.round(1).tolist() for h, _, v in cols})
-    fig, ax = plt.subplots(figsize=(5.4, 3.5)); ax.axis("off"); ax.set(xlim=(0, 1), ylim=(-0.5, 5.2)); xs = [0.34, 0.50, 0.64, 0.78, 0.92]
-    ax.axvspan(0.26, 0.42, ymax=0.99, color="#e9edf1", zorder=0); ax.text(0, 4.15, "pensione\ndi dic. 2021", fontsize=10.5, color=INK2, va="center"); ax.text(0.71, 4.95, "con la soglia a 2000 euro", fontsize=10.5, color=INK2, ha="center", va="center")
-    for x_, (h, col, v) in zip(xs, cols, strict=True):
-        ax.text(x_, 4.15, h, fontsize=10.5, color=col, fontweight="bold", ha="center", va="center", linespacing=1.05)
-        for n, val in enumerate(v): ax.text(x_, 3 - n, f"+{val:.1f}%", fontsize=11.5, color=col, ha="center", va="center", fontweight="bold" if h.startswith("regole") else "normal")
-    for n, amount in enumerate(x0): ax.text(0, 3 - n, f"{amount:.0f} euro", fontsize=11.5, color=INK, va="center"); ax.axhline(3.5 - n, color="#c9ced4", lw=0.8)
-    ax.set_title("Quanto sarebbe cresciuta una pensione", fontsize=12.5); fig.tight_layout(); save(fig, "07_3_tabella")
+    V = np.array([v for _, _, v in cols]).T
+    _compact_table("07_3_tabella", "Quanto sarebbe cresciuta una pensione", "pensione di\ndic. 2021", [(h, col) for h, col, _ in cols], [(f"{amount:.0f} euro", INK) for amount in x0], [[f"+{v:.1f}%" for v in r] for r in V], [1.95, 2.72, 3.76, 4.55, 5.35], by_col=True, shade=0, span=("con la soglia a 2000 euro", 1, 4))
 
 
 def cover073(d: dict) -> None:
@@ -1847,8 +1861,8 @@ if __name__ == "__main__":
     parser.add_argument("--lang", choices=["it", "en"], default="it")
     parser.add_argument("--out", type=Path, help="Override the figure output directory")
     args = parser.parse_args()
-    if args.lang == "en" and (not args.posts or {"06", "07", "07.1", "07.2", "07.3", "07.4", "07.5"} & set(args.posts)):
-        parser.error("English figures currently support posts 00-05: specify them explicitly")
+    if args.lang == "en" and (not args.posts or {"07", "07.1", "07.2", "07.3", "07.4", "07.5"} & set(args.posts)):
+        parser.error("English figures currently support posts 00-06: specify them explicitly")
     LANG = args.lang
     OUT = args.out or (OUT.parent / "en/figures" if LANG == "en" else OUT)
     warnings.filterwarnings("ignore")
@@ -1893,7 +1907,7 @@ if __name__ == "__main__":
         checks072(d072); fig072_classes(d072); fig072_concentration(d072); fig072_concentration_sex(d072); fig072_areas(d072); fig072_cumulo(d072); fig072_age(d072); fig072_regions(d072); fig072_real(d072); cover072(d072)
     if not only or "07.3" in only:
         d073 = data073()
-        fig073_cost(d073); fig073_path(d073); fig073_wages(d073); fig073_factors(d073); fig073_twenty(d073); fig073_compare(d073); fig073_table(d073); cover073(d073)
+        fig073_cost(d073); fig073_path(d073); fig073_wages(d073); fig073_factors(d073); fig073_twenty(d073); fig073_rates(d073); fig073_compare(d073); fig073_table(d073); cover073(d073)
     if not only or "07.4" in only:
         d074 = data074()
         checks074(d074); fig074_employment(d074); fig074_generation(d074); fig074_age(d074); fig074_channels(d074); fig074_reform(d074); cover074(d074)

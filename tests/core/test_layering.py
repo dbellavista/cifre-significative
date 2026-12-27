@@ -40,7 +40,7 @@ def test_study_imports_are_detected():
     """The check itself: absolute, `from ... import`, relative, lazy and `import_module` forms are all caught."""
     source = (
         "import cifresignificative.studies.cesena\n"
-        "from cifresignificative.studies.wine.analysis import labels\n"
+        "from cifresignificative.studies.cesena.analysis import claims\n"
         "from cifresignificative import studies\n"
         "from ...studies.cesena import analysis\n"
         "def f():\n"
