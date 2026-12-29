@@ -1638,15 +1638,20 @@ ANCHORS073 = {  # anchor: (table header, legend text, colour); the lowest of thr
     "wages": ("solo\nsalari", "solo salari", WAGES_C), "highest": ("il più\nalto", "il più alto tra prezzi, salari e 2.5% (Regno Unito)", "#8a5a9e")}
 
 
+RULE27_C = "#8c6d1f"  # the bands of the 2027 budget bill applied to every January
+
+
 def fig073_compare(d: dict) -> None:
     """Sum of the five January indexations 2022-2026 (EUR billion a year, gross) by anchor above the threshold (wages, half prices and half GDP, the lowest of three, the highest of prices, wages and 2.5%) and threshold, against full prices and the rules applied."""
     full = PEN.protected_costs(d["ip"], d["anchors"].prices.to_dict(), 2000).total.sum(); act = PEN.indexation_costs(d["ip"]).xs("Totale", level="row").actual.sum() / 1e3
     anchors = {k: ANCHORS073[k][1:] for k in ("wages", "half", "lowest", "highest")}
     v = {th: {k: float(PEN.protected_costs(d["ip"], d["anchors"][k].to_dict(), th).total.sum()) for k in anchors} for th in (1000, 2000, 3000)}; print(f"07.3 compare bn: full prices {full:.1f}, applied {act:.1f},", {th: {k: round(x, 1) for k, x in r.items()} for th, r in v.items()})
+    r27 = PEN.indexation_costs(d["ip"], PEN.RULE_2027_EVERY_YEAR).xs("Totale", level="row").actual.sum() / 1e3; print(f"07.3 compare bn: bands of the 2027 bill in every January {r27:.1f}")
     fig, ax = plt.subplots(figsize=(5.4, 4.9)); fig.subplots_adjust(left=0.18, right=0.97, bottom=0.12, top=0.66)
     fig.text(0.03, 0.965, "Quanto sarebbe costata ogni regola", fontsize=12.5, fontweight="bold", color=INK, va="center"); fig.text(0.03, 0.915, "Sopra la soglia la pensione segue:", fontsize=10.5, color=INK2, va="center")
     for n, (_, tx, col) in enumerate(ANCHORS073.values()): fig.text(0.03, 0.87 - n * 0.042, "●", fontsize=12, color=col, va="center"); fig.text(0.075, 0.87 - n * 0.042, tx, fontsize=10.5, color=INK, va="center")
     for x_, tx, ha, dx in ((full, f"prezzi pieni {full:.1f}", "left", -0.6), (act, f"regole applicate {act:.1f}", "right", 0.6)): ax.axvline(x_, ymax=0.90, color=INK2, lw=1.1, ls=(0, (4, 3)), zorder=1); ax.text(x_ + dx, 2.5, tx, ha=ha, va="bottom", fontsize=10, color=INK2)
+    ax.axvline(r27, ymax=0.90, color=RULE27_C, lw=1.4, ls=(0, (1, 1.5)), zorder=1); ax.text(r27 - 0.6, 1.42, f"fasce 2027\nogni anno {r27:.1f}", ha="right", va="center", fontsize=10.5, color=RULE27_C, fontweight="bold", linespacing=1.1)
     for y_, (_, r) in zip((2, 1, 0), v.items(), strict=True):
         ax.plot([min(r.values()), max(r.values())], [y_, y_], color="#c9ced4", lw=3, zorder=1)
         for k, (_, col) in anchors.items():
@@ -1689,17 +1694,17 @@ def fig073_rates(d: dict) -> None:
 
 
 def fig073_table(d: dict) -> None:
-    """Table as a figure: growth (%) of a pension from December 2021 to January 2025 by amount, rules applied and the four anchors above 2000 EUR a month."""
-    x0 = np.array([1500, 2500, 3000, 5000.0]); four = (2022, 2023, 2024, 2025); a = x0 * 12 / 13
-    for t in four: a = PEN.indexed_rata(a, PEN.INDEX_RULES[t])
-    cols = [("regole\napplicate", INK, (a / (x0 * 12 / 13) - 1) * 100)]
+    """Table as a figure: growth (%) of a pension from December 2021 to January 2025 by amount, rules applied the bands of the 2027 bill in every January and the four anchors above 2000 EUR a month."""
+    x0 = np.array([1500, 2500, 3000, 5000.0]); four = (2022, 2023, 2024, 2025); a = x0 * 12 / 13; a27 = a.copy()
+    for t in four: a, a27 = PEN.indexed_rata(a, PEN.INDEX_RULES[t]), PEN.indexed_rata(a27, PEN.RULE_2027_EVERY_YEAR[t])
+    cols = [("regole\napplicate", INK, (a / (x0 * 12 / 13) - 1) * 100), ("fasce\n2027", RULE27_C, (a27 / (x0 * 12 / 13) - 1) * 100)]
     for k, (head, _, col) in ANCHORS073.items():
         b = x0.copy()
         for t in four: b = PEN.protected_income(b, PEN.INDEX_RULES[t]["rate"], d["anchors"].loc[t, k], 2000)
         cols.append((head, col, (b / x0 - 1) * 100))
     print("07.3 table:", {h.replace("\n", " "): v.round(1).tolist() for h, _, v in cols})
     V = np.array([v for _, _, v in cols]).T
-    _compact_table("07_3_tabella", "Quanto sarebbe cresciuta una pensione", "pensione di\ndic. 2021", [(h, col) for h, col, _ in cols], [(f"{amount:.0f} euro", INK) for amount in x0], [[f"+{v:.1f}%" for v in r] for r in V], [1.95, 2.72, 3.76, 4.55, 5.35], by_col=True, shade=0, span=("con la soglia a 2000 euro", 1, 4))
+    _compact_table("07_3_tabella", "Quanto sarebbe cresciuta una pensione, %", "pensione di\ndic. 2021", [(h, col) for h, col, _ in cols], [(f"{amount:.0f} euro", INK) for amount in x0], [[f"+{v:.1f}" for v in r] for r in V], [1.94, 2.58, 3.20, 4.14, 4.76, 5.33], by_col=True, shade=0, span=("con la soglia a 2000 euro", 2, 5))
 
 
 def cover073(d: dict) -> None:

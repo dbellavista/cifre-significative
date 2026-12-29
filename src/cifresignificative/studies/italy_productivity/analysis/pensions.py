@@ -481,6 +481,14 @@ INDEX_RULES: dict[int, dict] = {
     2026: {"rate": 1.4, "minimo": 603.40, "kind": "marginal", "coefs": (1.0, 0.90, 0.75)},
 }
 NORMAL_COEFS = (1.0, 0.90, 0.75)  # the ordinary rule by slices (law 160/2019 c. 478), suspended in 2023 and 2024: the yardstick for the cuts
+# January 2027, kept out of INDEX_RULES because the rate is provisional (decree of 13 November 2026, Gazzetta Ufficiale 274 of 24 November, art. 2) and the Casellario of December 2026 is not out: budget bill for 2027, bracket rule with guarantee bands for that year only.
+# "chamber" = art. 1 c. 234 as passed by the Chamber on 22 December 2026 (Senate bill 2132); "initial" = art. 55 of the government's text; "normal" = the ordinary rule by slices. The minimo is the 2026 one (611.85 EUR).
+RULES_2027: dict[str, dict] = {
+    "chamber": {"rate": 3.2, "minimo": 611.85, "kind": "bracket", "coefs": (1.0, 0.90, 0.60, 0.47, 0.37, 0.32)},
+    "initial": {"rate": 3.2, "minimo": 611.85, "kind": "bracket", "coefs": (1.0, 0.85, 0.53, 0.47, 0.37, 0.32)},
+    "normal": {"rate": 3.2, "minimo": 611.85, "kind": "marginal", "coefs": NORMAL_COEFS},
+}
+RULE_2027_EVERY_YEAR: dict[int, dict] = {t: {**r, "kind": "bracket", "coefs": RULES_2027["chamber"]["coefs"]} for t, r in INDEX_RULES.items()}  # what if: the bands of the 2027 bill in every January 2022-2026, at each year's own rate and minimo (the bill has them for 2027 only)
 MIN_EXTRA = {2023: 1.5, 2024: 2.7, 2025: 2.2, 2026: 1.3}  # extra percentage points for pensions at or below the minimo (law 197/2022 c. 310, then budget laws); the 6.4 for people 75+ in 2023 is not modelled
 
 
@@ -524,12 +532,13 @@ def indexation_cost(g: pd.DataFrame, rule: dict, line: float | None = None, tier
     return out
 
 
-def indexation_costs(ip: pd.DataFrame, rules: dict[int, dict] | None = None) -> pd.DataFrame:
+def indexation_costs(ip: pd.DataFrame, rules: dict[int, dict] | None = None, base: int | None = None) -> pd.DataFrame:
     """`indexation_cost` for every January in `rules` on the Casellario of the December before (both sexes), the top quarter being the persons at or above the half-income line of that December.
-    Rows: year x (band, "Totale", "Top quarto"); columns `actual`, `normal`, `full`, `persons`; `line` = the half-income line (EUR a month) of the base year."""
+    Rows: year x (band, "Totale", "Top quarto"); columns `actual`, `normal`, `full`, `persons`; `line` = the half-income line (EUR a month) of the base year.
+    `base` = one Casellario year for every January, when that of the December before is not out yet (January 2027 on 2025)."""
     parts = []
     for t, rule in (rules or INDEX_RULES).items():
-        b = ip[(ip.table == "benef_importo") & (ip.year == t - 1)]; c = b.groupby("imp")[["count", "amount_meur"]].sum().reindex(AMOUNT_ORDER)
+        b = ip[(ip.table == "benef_importo") & (ip.year == (t - 1 if base is None else base))]; c = b.groupby("imp")[["count", "amount_meur"]].sum().reindex(AMOUNT_ORDER)
         line = top_income_threshold(b)["x"]; o = indexation_cost(person_grid(c["count"], c.amount_meur), rule, line); o["line"] = line; o["year"] = t; parts.append(o.reset_index(names="row"))
     return pd.concat(parts).set_index(["year", "row"])
 

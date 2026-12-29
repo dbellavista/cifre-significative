@@ -12,6 +12,7 @@ budget_year,doc,table,role,group,ref_date,stage,note,title_contains
 2024,L19_DFP11,1,decree,budget,2023-10-15,initial bill,DL 145/2023 (advances of the 2024 measures); not part of the bill's own table,decreto legge n. 145
 2025,L19_DFP14,1,bill,budget,2024-10-15,initial bill,DDL bilancio 2025 sections I and II with feedback effects and extra interest; DL 155/2024 is in the reconciliation table only,Sezione I e della Sezione II
 2026,L19_DFP17,1,total,budget,2025-10-15,initial bill,DDL bilancio 2026 sections I and II with the PNRR reshuffle and extra interest,Sezione I e della Sezione II
+2027,L19_DFP21,1,total,budget,2026-10-15,initial bill,"DDL bilancio 2027 (A.C. 3174) sections I and II with macroeconomic feedback effects and extra interest; the text approved by the Chamber differs",legge di bilancio 2027
 2020,L18_DFP19,1,decree,pandemic,2020-08-14,cumulative of the pandemic decrees,"DL 18 (cura Italia), 23 (liquidity), 34 (rilancio) and 104 (agosto) of 2020 in one table","nn. 18, 23, 34 e 104"
 2020,L18_DFP20,1,decree,pandemic,2020-10-28,initial text,DL 137 and 149 of 2020 (ristori) on net borrowing only; disjoint from the cumulative table above,nn. 137 e 149
 2021,L18_DFP26,1,decree,pandemic,2021-03-22,initial text,DL 41/2021 (sostegni),Risorse e impieghi

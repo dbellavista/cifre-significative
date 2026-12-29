@@ -14,5 +14,6 @@ Posts of the Substack series *Cifre Significative* (Italian) and *Significant Fi
 | 07 | Spendiamo tanto in pensioni, e non solo perché siamo anziani | [**12 Dec 2026**](https://danielebellavista.substack.com/p/spendiamo-tanto-in-pensioni-e-non) | not yet |
 | 07.1 | Un pensionato su tre riceve più di una pensione | [**17 Dec 2026**](https://danielebellavista.substack.com/p/un-pensionato-su-tre-riceve-piu-di) | not yet |
 | 07.2 | Un pensionato su quattro riceve metà del reddito da pensione | [**24 Dec 2026**](https://danielebellavista.substack.com/p/un-pensionato-su-quattro-riceve-meta) | not yet |
+| 07.3 | Adeguare le pensioni: ai prezzi, ai salari o al PIL? | [**29 Dec 2026**](https://danielebellavista.substack.com/p/adeguare-le-pensioni-ai-prezzi-ai) | not yet |
 
 Update this table whenever a post (or its English edition) goes out.

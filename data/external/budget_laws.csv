@@ -2754,3 +2754,201 @@ budget_year,role,group,ref_date,doc,table,page,stage,item,label,aggregate,horizo
 2026,total,budget,2025-10-15,L19_DFP17,1,13,initial bill,rimodulazione_pnrr,Rimodulazione PNRR,saldo_netto_da_finanziare,2028,0.0,identities_ok
 2026,total,budget,2025-10-15,L19_DFP17,1,13,initial bill,totale_risorse,Totale risorse,saldo_netto_da_finanziare,2028,12306.4,identities_ok
 2026,total,budget,2025-10-15,L19_DFP17,1,13,initial bill,manovra,Manovra netta,saldo_netto_da_finanziare,2028,-7143.9,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_spese_correnti,Maggiori spese correnti,fabbisogno,2027,12254.2,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_spese_in_conto_capitale,Maggiori spese in conto capitale,fabbisogno,2027,8613.9,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_maggiori_spese,Totale maggiore spesa primaria,fabbisogno,2027,20868.1,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,spesa_per_interessi,Maggiori spese per interessi,fabbisogno,2027,209.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_tributarie,Minori entrate tributarie,fabbisogno,2027,8058.9,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_contributive,Minori entrate contributive,fabbisogno,2027,299.4,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_tributarie_e_contributive,Minori entrate tributarie e contributive,fabbisogno,2027,126.2,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_extratributarie,Minori entrate extratributarie,fabbisogno,2027,91.3,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_in_conto_capitale,Minori entrate in conto capitale,fabbisogno,2027,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_minori_entrate,Totale minori entrate,fabbisogno,2027,8575.8,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_impieghi,Totale impieghi,fabbisogno,2027,29652.8,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_tributarie,Maggiori entrate tributarie,fabbisogno,2027,11968.3,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_contributive,Maggiori entrate contributive,fabbisogno,2027,839.9,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_tributarie_e_contributive,Maggiori entrate tributarie e contributive,fabbisogno,2027,748.8,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_extratributarie,Maggiori entrate extratributarie,fabbisogno,2027,603.3,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_in_conto_capitale,Maggiori entrate in conto capitale,fabbisogno,2027,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_maggiori_entrate,Totale maggiori entrate,fabbisogno,2027,14160.3,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_spese_correnti,Minori spese correnti,fabbisogno,2027,2313.5,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_spese_in_conto_capitale,Minori spese in conto capitale,fabbisogno,2027,19033.6,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_minori_spese,Totale minori spese,fabbisogno,2027,21347.1,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_risorse,Totale risorse,fabbisogno,2027,35507.4,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,manovra,Effetto netto della manovra,fabbisogno,2027,5854.6,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_spese_correnti,Maggiori spese correnti,fabbisogno,2028,10122.3,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_spese_in_conto_capitale,Maggiori spese in conto capitale,fabbisogno,2028,13748.7,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_maggiori_spese,Totale maggiore spesa primaria,fabbisogno,2028,23871.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,spesa_per_interessi,Maggiori spese per interessi,fabbisogno,2028,608.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_tributarie,Minori entrate tributarie,fabbisogno,2028,7271.4,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_contributive,Minori entrate contributive,fabbisogno,2028,511.2,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_tributarie_e_contributive,Minori entrate tributarie e contributive,fabbisogno,2028,209.1,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_extratributarie,Minori entrate extratributarie,fabbisogno,2028,91.3,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_in_conto_capitale,Minori entrate in conto capitale,fabbisogno,2028,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_minori_entrate,Totale minori entrate,fabbisogno,2028,8083.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_impieghi,Totale impieghi,fabbisogno,2028,32562.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_tributarie,Maggiori entrate tributarie,fabbisogno,2028,10479.6,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_contributive,Maggiori entrate contributive,fabbisogno,2028,1555.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_tributarie_e_contributive,Maggiori entrate tributarie e contributive,fabbisogno,2028,734.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_extratributarie,Maggiori entrate extratributarie,fabbisogno,2028,390.7,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_in_conto_capitale,Maggiori entrate in conto capitale,fabbisogno,2028,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_maggiori_entrate,Totale maggiori entrate,fabbisogno,2028,13159.3,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_spese_correnti,Minori spese correnti,fabbisogno,2028,2562.5,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_spese_in_conto_capitale,Minori spese in conto capitale,fabbisogno,2028,1190.1,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_minori_spese,Totale minori spese,fabbisogno,2028,3752.6,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_risorse,Totale risorse,fabbisogno,2028,16912.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,manovra,Effetto netto della manovra,fabbisogno,2028,-15650.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_spese_correnti,Maggiori spese correnti,fabbisogno,2029,9016.2,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_spese_in_conto_capitale,Maggiori spese in conto capitale,fabbisogno,2029,7536.3,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_maggiori_spese,Totale maggiore spesa primaria,fabbisogno,2029,16552.5,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,spesa_per_interessi,Maggiori spese per interessi,fabbisogno,2029,1051.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_tributarie,Minori entrate tributarie,fabbisogno,2029,5670.9,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_contributive,Minori entrate contributive,fabbisogno,2029,309.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_tributarie_e_contributive,Minori entrate tributarie e contributive,fabbisogno,2029,209.1,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_extratributarie,Minori entrate extratributarie,fabbisogno,2029,91.3,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_in_conto_capitale,Minori entrate in conto capitale,fabbisogno,2029,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_minori_entrate,Totale minori entrate,fabbisogno,2029,6280.3,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_impieghi,Totale impieghi,fabbisogno,2029,23883.8,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_tributarie,Maggiori entrate tributarie,fabbisogno,2029,11963.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_contributive,Maggiori entrate contributive,fabbisogno,2029,1650.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_tributarie_e_contributive,Maggiori entrate tributarie e contributive,fabbisogno,2029,567.9,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_extratributarie,Maggiori entrate extratributarie,fabbisogno,2029,381.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_in_conto_capitale,Maggiori entrate in conto capitale,fabbisogno,2029,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_maggiori_entrate,Totale maggiori entrate,fabbisogno,2029,14561.8,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_spese_correnti,Minori spese correnti,fabbisogno,2029,2370.7,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_spese_in_conto_capitale,Minori spese in conto capitale,fabbisogno,2029,1530.8,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_minori_spese,Totale minori spese,fabbisogno,2029,3901.5,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_risorse,Totale risorse,fabbisogno,2029,18463.3,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,manovra,Effetto netto della manovra,fabbisogno,2029,-5420.5,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_spese_correnti,Maggiori spese correnti,indebitamento,2027,12470.6,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_spese_in_conto_capitale,Maggiori spese in conto capitale,indebitamento,2027,8315.5,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_maggiori_spese,Totale maggiore spesa primaria,indebitamento,2027,20786.1,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,spesa_per_interessi,Maggiori spese per interessi,indebitamento,2027,266.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_tributarie,Minori entrate tributarie,indebitamento,2027,8058.9,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_contributive,Minori entrate contributive,indebitamento,2027,83.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_tributarie_e_contributive,Minori entrate tributarie e contributive,indebitamento,2027,126.2,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_extratributarie,Minori entrate extratributarie,indebitamento,2027,91.3,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_in_conto_capitale,Minori entrate in conto capitale,indebitamento,2027,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_minori_entrate,Totale minori entrate,indebitamento,2027,8359.4,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_impieghi,Totale impieghi,indebitamento,2027,29411.4,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_tributarie,Maggiori entrate tributarie,indebitamento,2027,11968.3,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_contributive,Maggiori entrate contributive,indebitamento,2027,839.9,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_tributarie_e_contributive,Maggiori entrate tributarie e contributive,indebitamento,2027,748.8,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_extratributarie,Maggiori entrate extratributarie,indebitamento,2027,415.3,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_in_conto_capitale,Maggiori entrate in conto capitale,indebitamento,2027,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_maggiori_entrate,Totale maggiori entrate,indebitamento,2027,13972.3,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_spese_correnti,Minori spese correnti,indebitamento,2027,2313.5,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_spese_in_conto_capitale,Minori spese in conto capitale,indebitamento,2027,519.3,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_minori_spese,Totale minori spese,indebitamento,2027,2832.8,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_risorse,Totale risorse,indebitamento,2027,16805.1,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,manovra,Effetto netto della manovra,indebitamento,2027,-12606.3,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_spese_correnti,Maggiori spese correnti,indebitamento,2028,10549.8,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_spese_in_conto_capitale,Maggiori spese in conto capitale,indebitamento,2028,11599.5,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_maggiori_spese,Totale maggiore spesa primaria,indebitamento,2028,22149.3,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,spesa_per_interessi,Maggiori spese per interessi,indebitamento,2028,739.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_tributarie,Minori entrate tributarie,indebitamento,2028,7271.4,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_contributive,Minori entrate contributive,indebitamento,2028,83.7,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_tributarie_e_contributive,Minori entrate tributarie e contributive,indebitamento,2028,209.1,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_extratributarie,Minori entrate extratributarie,indebitamento,2028,91.3,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_in_conto_capitale,Minori entrate in conto capitale,indebitamento,2028,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_minori_entrate,Totale minori entrate,indebitamento,2028,7655.5,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_impieghi,Totale impieghi,indebitamento,2028,30543.8,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_tributarie,Maggiori entrate tributarie,indebitamento,2028,10479.6,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_contributive,Maggiori entrate contributive,indebitamento,2028,1555.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_tributarie_e_contributive,Maggiori entrate tributarie e contributive,indebitamento,2028,734.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_extratributarie,Maggiori entrate extratributarie,indebitamento,2028,428.3,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_in_conto_capitale,Maggiori entrate in conto capitale,indebitamento,2028,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_maggiori_entrate,Totale maggiori entrate,indebitamento,2028,13196.9,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_spese_correnti,Minori spese correnti,indebitamento,2028,2562.5,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_spese_in_conto_capitale,Minori spese in conto capitale,indebitamento,2028,1123.1,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_minori_spese,Totale minori spese,indebitamento,2028,3685.6,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_risorse,Totale risorse,indebitamento,2028,16882.6,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,manovra,Effetto netto della manovra,indebitamento,2028,-13661.2,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_spese_correnti,Maggiori spese correnti,indebitamento,2029,9242.9,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_spese_in_conto_capitale,Maggiori spese in conto capitale,indebitamento,2029,5694.6,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_maggiori_spese,Totale maggiore spesa primaria,indebitamento,2029,14937.5,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,spesa_per_interessi,Maggiori spese per interessi,indebitamento,2029,1228.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_tributarie,Minori entrate tributarie,indebitamento,2029,5670.9,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_contributive,Minori entrate contributive,indebitamento,2029,82.3,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_tributarie_e_contributive,Minori entrate tributarie e contributive,indebitamento,2029,209.1,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_extratributarie,Minori entrate extratributarie,indebitamento,2029,91.3,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_in_conto_capitale,Minori entrate in conto capitale,indebitamento,2029,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_minori_entrate,Totale minori entrate,indebitamento,2029,6053.6,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_impieghi,Totale impieghi,indebitamento,2029,22219.1,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_tributarie,Maggiori entrate tributarie,indebitamento,2029,11963.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_contributive,Maggiori entrate contributive,indebitamento,2029,1650.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_tributarie_e_contributive,Maggiori entrate tributarie e contributive,indebitamento,2029,567.9,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_extratributarie,Maggiori entrate extratributarie,indebitamento,2029,531.4,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_in_conto_capitale,Maggiori entrate in conto capitale,indebitamento,2029,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_maggiori_entrate,Totale maggiori entrate,indebitamento,2029,14712.2,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_spese_correnti,Minori spese correnti,indebitamento,2029,2370.7,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_spese_in_conto_capitale,Minori spese in conto capitale,indebitamento,2029,1407.8,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_minori_spese,Totale minori spese,indebitamento,2029,3778.5,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_risorse,Totale risorse,indebitamento,2029,18490.7,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,manovra,Effetto netto della manovra,indebitamento,2029,-3728.4,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_spese_correnti,Maggiori spese correnti,saldo_netto_da_finanziare,2027,15879.2,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_spese_in_conto_capitale,Maggiori spese in conto capitale,saldo_netto_da_finanziare,2027,8976.1,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_maggiori_spese,Totale maggiore spesa primaria,saldo_netto_da_finanziare,2027,24855.3,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,spesa_per_interessi,Maggiori spese per interessi,saldo_netto_da_finanziare,2027,98.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_tributarie,Minori entrate tributarie,saldo_netto_da_finanziare,2027,5795.2,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_contributive,Minori entrate contributive,saldo_netto_da_finanziare,2027,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_tributarie_e_contributive,Minori entrate tributarie e contributive,saldo_netto_da_finanziare,2027,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_extratributarie,Minori entrate extratributarie,saldo_netto_da_finanziare,2027,844.7,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_in_conto_capitale,Minori entrate in conto capitale,saldo_netto_da_finanziare,2027,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_minori_entrate,Totale minori entrate,saldo_netto_da_finanziare,2027,6639.9,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_impieghi,Totale impieghi,saldo_netto_da_finanziare,2027,31593.2,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_tributarie,Maggiori entrate tributarie,saldo_netto_da_finanziare,2027,7280.9,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_contributive,Maggiori entrate contributive,saldo_netto_da_finanziare,2027,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_tributarie_e_contributive,Maggiori entrate tributarie e contributive,saldo_netto_da_finanziare,2027,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_extratributarie,Maggiori entrate extratributarie,saldo_netto_da_finanziare,2027,1031.2,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_in_conto_capitale,Maggiori entrate in conto capitale,saldo_netto_da_finanziare,2027,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_maggiori_entrate,Totale maggiori entrate,saldo_netto_da_finanziare,2027,8312.1,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_spese_correnti,Minori spese correnti,saldo_netto_da_finanziare,2027,5376.7,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_spese_in_conto_capitale,Minori spese in conto capitale,saldo_netto_da_finanziare,2027,21067.9,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_minori_spese,Totale minori spese,saldo_netto_da_finanziare,2027,26444.6,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_risorse,Totale risorse,saldo_netto_da_finanziare,2027,34756.7,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,manovra,Effetto netto della manovra,saldo_netto_da_finanziare,2027,3163.5,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_spese_correnti,Maggiori spese correnti,saldo_netto_da_finanziare,2028,13413.9,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_spese_in_conto_capitale,Maggiori spese in conto capitale,saldo_netto_da_finanziare,2028,14449.1,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_maggiori_spese,Totale maggiore spesa primaria,saldo_netto_da_finanziare,2028,27863.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,spesa_per_interessi,Maggiori spese per interessi,saldo_netto_da_finanziare,2028,559.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_tributarie,Minori entrate tributarie,saldo_netto_da_finanziare,2028,4556.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_contributive,Minori entrate contributive,saldo_netto_da_finanziare,2028,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_tributarie_e_contributive,Minori entrate tributarie e contributive,saldo_netto_da_finanziare,2028,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_extratributarie,Minori entrate extratributarie,saldo_netto_da_finanziare,2028,843.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_in_conto_capitale,Minori entrate in conto capitale,saldo_netto_da_finanziare,2028,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_minori_entrate,Totale minori entrate,saldo_netto_da_finanziare,2028,5399.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_impieghi,Totale impieghi,saldo_netto_da_finanziare,2028,33821.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_tributarie,Maggiori entrate tributarie,saldo_netto_da_finanziare,2028,7414.6,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_contributive,Maggiori entrate contributive,saldo_netto_da_finanziare,2028,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_tributarie_e_contributive,Maggiori entrate tributarie e contributive,saldo_netto_da_finanziare,2028,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_extratributarie,Maggiori entrate extratributarie,saldo_netto_da_finanziare,2028,950.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_in_conto_capitale,Maggiori entrate in conto capitale,saldo_netto_da_finanziare,2028,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_maggiori_entrate,Totale maggiori entrate,saldo_netto_da_finanziare,2028,8364.5,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_spese_correnti,Minori spese correnti,saldo_netto_da_finanziare,2028,3582.1,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_spese_in_conto_capitale,Minori spese in conto capitale,saldo_netto_da_finanziare,2028,2054.4,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_minori_spese,Totale minori spese,saldo_netto_da_finanziare,2028,5636.5,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_risorse,Totale risorse,saldo_netto_da_finanziare,2028,14001.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,manovra,Effetto netto della manovra,saldo_netto_da_finanziare,2028,-19820.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_spese_correnti,Maggiori spese correnti,saldo_netto_da_finanziare,2029,11737.3,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_spese_in_conto_capitale,Maggiori spese in conto capitale,saldo_netto_da_finanziare,2029,5327.6,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_maggiori_spese,Totale maggiore spesa primaria,saldo_netto_da_finanziare,2029,17064.9,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,spesa_per_interessi,Maggiori spese per interessi,saldo_netto_da_finanziare,2029,1097.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_tributarie,Minori entrate tributarie,saldo_netto_da_finanziare,2029,3188.3,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_contributive,Minori entrate contributive,saldo_netto_da_finanziare,2029,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_tributarie_e_contributive,Minori entrate tributarie e contributive,saldo_netto_da_finanziare,2029,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_extratributarie,Minori entrate extratributarie,saldo_netto_da_finanziare,2029,241.3,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_entrate_in_conto_capitale,Minori entrate in conto capitale,saldo_netto_da_finanziare,2029,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_minori_entrate,Totale minori entrate,saldo_netto_da_finanziare,2029,3429.6,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_impieghi,Totale impieghi,saldo_netto_da_finanziare,2029,21591.5,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_tributarie,Maggiori entrate tributarie,saldo_netto_da_finanziare,2029,7330.2,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_contributive,Maggiori entrate contributive,saldo_netto_da_finanziare,2029,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_tributarie_e_contributive,Maggiori entrate tributarie e contributive,saldo_netto_da_finanziare,2029,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_extratributarie,Maggiori entrate extratributarie,saldo_netto_da_finanziare,2029,918.4,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,maggiori_entrate_in_conto_capitale,Maggiori entrate in conto capitale,saldo_netto_da_finanziare,2029,0.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_maggiori_entrate,Totale maggiori entrate,saldo_netto_da_finanziare,2029,8248.6,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_spese_correnti,Minori spese correnti,saldo_netto_da_finanziare,2029,2946.3,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,minori_spese_in_conto_capitale,Minori spese in conto capitale,saldo_netto_da_finanziare,2029,2649.1,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_minori_spese,Totale minori spese,saldo_netto_da_finanziare,2029,5595.4,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,totale_risorse,Totale risorse,saldo_netto_da_finanziare,2029,13844.0,identities_ok
+2027,total,budget,2026-10-15,L19_DFP21,1,20,initial bill,manovra,Effetto netto della manovra,saldo_netto_da_finanziare,2029,-7747.4,identities_ok

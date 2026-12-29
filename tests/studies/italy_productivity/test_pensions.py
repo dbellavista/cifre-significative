@@ -375,6 +375,27 @@ def test_indexed_rata_at_a_band_edge_and_in_a_guarantee_band():
     assert P.indexed_rata(np.array([e4, e4 + 100]), m) == pytest.approx([e4 * 1.008, e4 * 1.008 + 100 * (1 + 0.008 * 0.9)])
 
 
+def test_rules_2027_match_the_upb_table_and_the_bill():
+    r = P.RULES_2027; m = r["chamber"]["minimo"]
+    assert m == pytest.approx(P.INDEX_RULES[2026]["minimo"] * 1.014, abs=0.01) and 2027 not in P.INDEX_RULES  # 2025 minimo at the final 1.4%; the provisional January stays out of the totals
+    y = m * np.array([4.5, 5.5, 6.5, 7.5, 8.5, 9.5, 11])  # UPB hearing of 12 November 2026, table 3.12: the government's text and the ordinary rule at 2.9% (within 0.2 EUR: its amounts and coefficients are rounded)
+    assert P.indexed_rata(y, {**r["initial"], "rate": 2.9}) == pytest.approx([2821.2, 3416.9, 4031.2, 4651.5, 5256.5, 5875.0, 6792.9], abs=0.2)
+    assert P.indexed_rata(y, {**r["normal"], "rate": 2.9}) == pytest.approx([2832.3, 3458.8, 4083.9, 4709.1, 5334.2, 5959.4, 6897.3], abs=0.2)
+    assert (P.indexed_rata(y, r["chamber"]) / y - 1) * 100 == pytest.approx(3.2 * np.array([0.90, 0.60, 0.47, 0.47, 0.37, 0.37, 0.32]))
+    for k, lim in enumerate(np.array(P.INDEX_BREAKS) * m):  # c. 234, guarantee bands: just above a limit the pension gets the limit indexed at the higher coefficient
+        assert P.indexed_rata(np.array([lim + 0.01]), r["chamber"])[0] == pytest.approx(lim * (1 + 0.032 * r["chamber"]["coefs"][k]))
+
+
+def test_rule_2027_every_year_changes_only_the_bands():
+    e = P.RULE_2027_EVERY_YEAR; assert list(e) == list(P.INDEX_RULES)
+    assert all(e[t]["rate"] == r["rate"] and e[t]["minimo"] == r["minimo"] for t, r in P.INDEX_RULES.items())
+    y = np.array([4.5, 5.5, 7, 9, 11])  # multiples of the minimo, away from the guarantee bands
+    for r in e.values():
+        assert (P.indexed_rata(y * r["minimo"], r) / (y * r["minimo"]) - 1) * 100 == pytest.approx(r["rate"] * np.array([0.90, 0.60, 0.47, 0.37, 0.32]))
+    cost = {k: P.indexation_costs(_casellario(), v).xs("Totale", level="row").actual for k, v in (("applied", P.INDEX_RULES), ("2027", e))}
+    assert (cost["2027"][[2022, 2025, 2026]] < cost["applied"][[2022, 2025, 2026]]).all() and (cost["2027"][[2023, 2024]] > cost["applied"][[2023, 2024]]).all()  # a cut where the ordinary rule held, a milder one than in 2023 and 2024
+
+
 def _casellario(years=range(2021, 2026)) -> pd.DataFrame:
     """100 persons in each of the 16 classes, each class at its middle (the open one at 7000 EUR a month), the same every year."""
     b = P.class_bounds(P.AMOUNT_ORDER); mid = ((b.lo + b.hi) / 2).fillna(7000.0)
@@ -391,6 +412,7 @@ def test_indexation_costs_on_a_synthetic_casellario():
     line = P.top_income_threshold(ip[ip.year == 2024])
     assert (o.line == line["x"]).all() and o.loc["Top quarto", "persons"] == pytest.approx(line["persons"], abs=100 / 40)  # persons at or above the half-income line, to one cell of the grid
     assert o.loc["Top quarto", "actual"] / o.loc["Totale", "actual"] == pytest.approx(0.5, abs=0.01)  # same rate for everybody: half of the income, half of the cost
+    later = P.indexation_costs(ip, {2027: flat}, base=2024).loc[2027]; assert later.actual.tolist() == pytest.approx(o.actual.tolist())  # a January without its own December uses the base year given
     c = P.indexation_costs(ip, {2025: cut}).loc[2025]
     assert c.loc["Totale", "actual"] < c.loc["Totale", "normal"] < c.loc["Totale", "full"] == pytest.approx(total * 0.02)
     assert c.loc["<750", "actual"] == pytest.approx(c.loc["<750", "full"]) and c.loc["3000+", "actual"] < c.loc["3000+", "normal"]  # the cut is above four times the minimo

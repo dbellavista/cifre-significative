@@ -42,6 +42,7 @@ DOSSIERS = {
     "L19_DFP11": (2024, "Legge di bilancio 2024 (bill) and DL 145/2023", f"{BASE}/leg19/dossier/Pdf/DFP11.pdf"),
     "L19_DFP14": (2025, "Legge di bilancio 2025 (bill) and DL 155/2024", f"{BASE}/leg19/dossier/Pdf/DFP14.pdf"),
     "L19_DFP17": (2026, "Legge di bilancio 2026 (bill)", f"{BASE}/leg19/dossier/Pdf/DFP17.pdf"),
+    "L19_DFP21": (2027, "Legge di bilancio 2027 (bill, A.C. 3174)", f"{BASE}/leg19/dossier/Pdf/DFP21.pdf"),
 }
 AGGREGATES = ["saldo_netto_da_finanziare", "fabbisogno", "indebitamento"]
 TOTALS = ["totale_maggiori_spese", "totale_minori_entrate", "totale_impieghi", "totale_maggiori_entrate", "totale_minori_spese", "totale_risorse", "manovra"]
@@ -83,7 +84,7 @@ def slug(label: str) -> str:
         return re.sub(r"[^a-z0-9]+", "_", s).strip("_")
     s = re.sub(r"\([^)]*\)|[^a-z0-9]+", " ", s).strip()
     s = re.sub(r"^[a-z] ", "", s)  # "A) Impieghi", "B) totale impieghi"
-    s = {"totale mezzi di finanziamento": "totale risorse", "totale interventi": "totale impieghi", "saldo manovra": "manovra", "saldo": "manovra", "totale maggiore spesa primaria": "totale maggiori spese"}.get(s, s)
+    s = {"totale mezzi di finanziamento": "totale risorse", "totale interventi": "totale impieghi", "saldo manovra": "manovra", "saldo": "manovra", "totale maggiore spesa primaria": "totale maggiori spese", "effetto netto della manovra": "manovra", "maggiori spese per interessi": "spesa per interessi"}.get(s, s)
     for total in TOTALS[:-1]:
         if s.startswith(total.replace("_", " ")):
             return total
