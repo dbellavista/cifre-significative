@@ -9,7 +9,14 @@ import pandas as pd
 from scipy import stats
 
 from cifresignificative.core.geo import CESENA, COMUNI_BY_ID, CORE_PEER_IDS
-from cifresignificative.core.sources import inps_osservatorio, mur_ustat
+from cifresignificative.core.sources import (
+    almalaurea,
+    inps_osservatorio,
+    mur_ustat,
+    opencoesione,
+    unibo_corsi,
+)
+from cifresignificative.studies.cesena.analysis import university
 from cifresignificative.studies.cesena.analysis.economy import (
     register_vs_inps,
     sector_size_swing,
@@ -888,6 +895,91 @@ def _hours(c: _Claims, p: Path) -> None:
         c.add(f"hours_wt_level_{y}", wt.loc[(y, UNIT), "part_time_share_pct"], share(wt.loc[(y, UNIT), "part_time_share_pct"]), "06", str(y), src_w)
 
 
+def _engineering(c: _Claims, p: Path) -> None:
+    """Notebook 07: engineering and computing students at the campus (post 06-bis). Computed from the raw files; skipped when they are absent."""
+    if not university.raw_data_present():
+        return
+    y0, ym, y1 = university.Y0, university.Y_MOVE, university.Y1
+    ay = {y: f"{y}/{(y + 1) % 100:02d}" for y in range(y0, y1 + 1)}
+    src = "data/raw/mur_ustat (groups 10 and 12, by sex)"
+    d = university.engineering(mur_ustat.load_enrolments_by_sex())
+    ces = university.cesena(d)
+    fam = university.family_students(ces)
+    comp, bio, new = university.COMPUTING, university.BIOMEDICAL, university.NEW
+    for col, name in (("Total", "total"), (comp, "computing"), (bio, "bio")):
+        for y in (y0, ym, y1):
+            c.add(f"eng_{name}_{y}", fam.loc[y, col], num(fam.loc[y, col], 0), "07", ay[y], src)
+        c.add(f"eng_{name}_since_move", fam.loc[y1, col] - fam.loc[ym, col], signed(fam.loc[y1, col] - fam.loc[ym, col], 0), "07", f"{ay[ym]} to {ay[y1]}", src)
+    c.add("eng_new", fam.loc[y1, new], num(fam.loc[y1, new], 0), "07", ay[y1], src)
+    c.add("eng_growth", (fam.Total[y1] / fam.Total[y0] - 1) * 100, pct((fam.Total[y1] / fam.Total[y0] - 1) * 100, 0), "07", f"{ay[y0]} to {ay[y1]}", src)
+    c.add("eng_bio_peak", fam[bio].max(), num(fam[bio].max(), 0), "07", ay[int(fam[bio].idxmax())], src)
+
+    courses = university.course_table(ces)
+    for label, cid in zip(courses.index, ("isi", "bio", "ele", "tsi", "dtm"), strict=True):
+        r = courses.loc[label]
+        c.add(f"eng_course_{cid}", r.students, num(r.students, 0), "07", ay[y1], src)
+        c.add(f"eng_women_{cid}", r.women_pct, share(r.women_pct, 0), "07", ay[y1], src)
+    c.add("eng_women_n", courses.women.sum(), num(courses.women.sum(), 0), "07", ay[y1], src)
+    c.add("eng_women_bio_n", courses.women.iloc[1], num(courses.women.iloc[1], 0), "07", ay[y1], src)
+    b = {"all": ces, "bio_ces": ces[ces.biomedical], "other_ces": ces[~ces.biomedical], "bio_ita": d[d.biomedical], "other_ita": d[~d.biomedical]}
+    src_b = src + "; bounds: cells published for one sex only hide 0 to 5 students"
+    for name, rows in b.items():
+        w = university.women_share_bounds(rows)
+        for y in (y0, y1):
+            c.add(f"eng_share_{name}_{y}", w.published[y], share(w.published[y], 0), "07", ay[y], src)
+            c.add(f"eng_share_{name}_{y}_low", w.low[y], share(w.low[y]), "07", ay[y], src_b)
+            c.add(f"eng_share_{name}_{y}_high", w.high[y], share(w.high[y]), "07", ay[y], src_b)
+            c.add(f"eng_cells_{name}_{y}", w.cells_without_women[y], num(w.cells_without_women[y], 0), "07", ay[y], src_b)
+    ele = university.women_share_bounds(ces[ces.course_name.str.lower().str.contains(university.COURSES["Ingegneria elettronica"])])
+    c.add("eng_women_ele_high", ele.high[y1], share(ele.high[y1], 0), "07", ay[y1], src_b)
+    core = university.women_share_bounds(ces[ces.family == comp])
+    c.add("eng_share_core", core.published[y1], share(core.published[y1], 0), "07", f"{ay[y1]}, without biomedical and the courses opened in 2021/22", src)
+    modena = d[(d.year == y1) & d.biomedical & (d.comune_id == "036023")].students.sum()
+    c.add("eng_bio_modena", modena, num(modena, 0), "07", ay[y1], src)
+
+    src_u = f"UniBo, Il Corso in cifre ({unibo_corsi.EDITION})"
+    o = university.origin_table()
+    for key, cid in (("isi_l", "isi"), ("biomedica_l", "bio"), ("elettronica_l", "ele"), ("biomedica_lm", "biolm"), ("digital_lm", "dtm")):
+        for col in ("technical_school", "lyceum", "other_region", "abroad", "dropped_out"):
+            if pd.notna(o.loc[key, col]):
+                c.add(f"eng_{col}_{cid}", o.loc[key, col], share(o.loc[key, col], 0), "07", "enrolled 2024/25" if col == "dropped_out" else "enrolled 2025/26", src_u)
+    page = unibo_corsi.cells("isi_l")
+    for col, label in (("technical_school", "Istituti tecnici"), ("lyceum", "Liceo classico, scientifico e linguistico")):
+        v = unibo_corsi.cohorts(page, label)[1]
+        c.add(f"eng_{col}_isi_prev", v, share(v, 0), "07", "enrolled 2024/25", src_u)
+
+    src_a = "AlmaLaurea 2025 survey, 2024 graduates one year on; class L-31 rebuilt from the public sheets"
+    after = university.after_degree()
+    for row, cid in zip(after.index, ("isi", "l31", "bio", "l8"), strict=True):
+        for col in ("work", "both", "study"):
+            c.add(f"eng_{col}_{cid}", after.loc[row, col], share(after.loc[row, col], 0), "07", "2024 graduates", src_a)
+        cont = after.loc[row, "both"] + after.loc[row, "study"]
+        c.add(f"eng_continue_{cid}", cont, share(cont, 0), "07", "2024 graduates", src_a)
+    c.add("eng_work_l31_exact", after.iloc[1]["work"], share(after.iloc[1]["work"]), "07", "2024 graduates", src_a)
+    c.add("eng_both_l31_exact", after.iloc[1]["both"], share(after.iloc[1]["both"]), "07", "2024 graduates", src_a)
+    years = university.work_only_by_year()
+    for y in (2022, 2023):
+        for col, cid in zip(years.columns, ("isi", "l8", "l31"), strict=True):
+            c.add(f"eng_work_{cid}_{y}", years.loc[y, col], share(years.loc[y, col]), "07", f"{y} graduates", src_a)
+    for key, cid in (("isi", "isi"), ("L-31", "l31")):
+        n = almalaurea.sheet(2025, key, False)["interviewed"]
+        c.add(f"eng_n_{cid}", n, num(n, 0), "07", "2024 graduates interviewed", src_a)
+    a, e = almalaurea.sheet(2025, "L-31", False), almalaurea.sheet(2025, "L-31", True)
+    c.add("eng_l31_employed", a["employed_pct"], share(a["employed_pct"]), "07", "2024 graduates", src_a)
+    c.add("eng_l31_enrolled_n", e["interviewed"], num(e["interviewed"], 0), "07", "2024 graduates", src_a)
+    c.add("eng_l31_enrolled_employed", e["employed_pct"], share(e["employed_pct"]), "07", "2024 graduates", src_a)
+    for key, cid in (("isi_lm", "isi"), ("biomedica_lm", "bio")):
+        course, ita = unibo_corsi.outcomes(unibo_corsi.cells(key), second_level=True)["Lavora"]
+        c.add(f"eng_lm_work_{cid}", course, share(course, 0), "07", "2024 second-level graduates", src_u)
+        c.add(f"eng_lm_work_{cid}_ita", ita, share(ita, 0), "07", "2024 second-level graduates", src_u)
+
+    z = opencoesione.RAW_DIR / "progetti_esteso_EMR_2021-2027.zip"
+    if z.exists():
+        psy = university.psychology_building(pd.read_parquet(p / "projects_2021_2027.parquet"), z)
+        for col in ("allocated_eur", "disbursed_eur", "cohesion_eur"):
+            c.add(f"eng_psy_{col[:-4]}", psy[col], meur(psy[col]), "07", "cycle 2021-2027", "projects_2021_2027.parquet; OpenCoesione raw file")
+
+
 def income_followup_claims(components: pd.DataFrame, deflator: pd.Series) -> pd.DataFrame:
     """Quoted source comparisons for article 01, on an explicitly supplied price basis."""
     values = component_changes(components, deflator)
@@ -898,7 +990,7 @@ def income_followup_claims(components: pd.DataFrame, deflator: pd.Series) -> pd.
 def build_claims(processed_dir: Path = PROCESSED_DIR, write: bool = True) -> pd.DataFrame:
     """Compute all quoted figures; `id` is unique and `text` is the exact string `findings.md` must show."""
     c = _Claims()
-    for part in (_fiscal, _investments, _economy, _outcomes, _evaluation, _hours):
+    for part in (_fiscal, _investments, _economy, _outcomes, _evaluation, _hours, _engineering):
         part(c, processed_dir)
     out = pd.DataFrame(c.rows)
     if out["id"].duplicated().any():
@@ -911,7 +1003,7 @@ def build_claims(processed_dir: Path = PROCESSED_DIR, write: bool = True) -> pd.
 
 
 def claims_for_notebook(notebook: str, processed_dir: Path = PROCESSED_DIR) -> pd.DataFrame:
-    """Claims of one notebook (`"01"`..`"05"`), to display next to its takeaways."""
+    """Claims of one notebook (`"01"`..`"07"`), to display next to its takeaways."""
     d = pd.read_parquet(processed_dir / "claims.parquet")
     return d[d["notebook"] == notebook][["id", "text", "window", "source"]].reset_index(drop=True)
 

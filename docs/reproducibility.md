@@ -21,6 +21,8 @@ Questa guida non è stata verificata da un clone pulito fino all'ultimo notebook
 | 09 | `istat_unobserved/` | cartella di lavoro Istat "Tavole-Economia-non-osservata" (edizione 2025) | scaricarla dalla pagina del comunicato Istat sull'economia non osservata, sezione "Tavole"; vedi `docs/manual_data.md`, sezione 4 |
 | 09, 32, 33 (dichiarazioni IRPEF) | `mef_irpef*/` (sei cartelle) | tabelle delle dichiarazioni del Dipartimento delle finanze | `uv run python scripts/fetch_mef_irpef.py list <classificazione>` e `get <classificazione>` per classi_reddito, ventili, regione, attivita, eta, fatturato (per `fatturato` solo `--tables '^AE'`); una richiesta al secondo |
 
+Per lo studio su Cesena, il notebook `07_engineering_students` usa dati che `fetch` non scarica: i file MUR (`uv run python -m cifresignificative.core.sources.mur_ustat fetch`), le pagine «Il Corso in cifre» dell'Università di Bologna (`... .unibo_corsi`) e le schede AlmaLaurea (`... .almalaurea`), in `data/raw/`, più i progetti OpenCoesione 2021–2027. L'Università di Bologna aggiorna le pagine sul posto: dopo un aggiornamento l'edizione del 22 giugno 2026 non si scarica più e il codice si ferma con un errore invece di mescolare le edizioni.
+
 Per questi notebook, senza la fonte, il resto del repository funziona: le celle già eseguite dei notebook mostrano i risultati.
 
 ## Fonti scaricate in automatico ma con un browser

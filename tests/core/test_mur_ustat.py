@@ -123,3 +123,17 @@ def test_processed_tables_exist_if_built():
     assert len(ces) >= 10
     # Cesena STEM share should be substantially above zero
     assert ces["stem_share"].mean() > 0.50
+
+
+def _by_sex_dir(tmp_path: Path, smallest: int) -> Path:
+    for fname, col, year in (("iscritti_2010_2015.csv", "Isc", "2010/2011"), ("iscritti_2016_2018.csv", "Isc", "2016/2017"), ("iscritti_2019_2025.csv", "Iscritti", "2025/2026")):
+        pd.DataFrame({"AnnoA": [year] * 2, "AteneoCOD": [1, 1], "SedeC": ["40007", "15146"], "CorsoNOME": ["A", "B"], "ClasseNUMERO": ["L-8", "L-8"], "GruppoCODICE": [12, 12],
+                      "Sesso": ["F", "M"], col: [smallest, 100]}).to_csv(tmp_path / fname, sep=";", index=False, encoding="latin1")
+    return tmp_path
+
+
+def test_enrolments_by_sex_cover_italy_and_guard_the_floor(tmp_path: Path):
+    d = mur_ustat.load_enrolments_by_sex(_by_sex_dir(tmp_path, 6))
+    assert sorted(d.year.unique()) == [2010, 2016, 2025] and set(d.comune_id) == {"040007", "015146"} and d[d.sex == "F"].students.sum() == 18
+    with pytest.raises(ValueError, match="floor"):
+        mur_ustat.load_enrolments_by_sex(_by_sex_dir(tmp_path, 5))

@@ -70,6 +70,16 @@ def dated_project_payments(path: Path, project_ids: set[str]) -> pd.DataFrame:
     return pd.concat(pieces).groupby(level=[0, 1], sort=False).sum().rename_axis(["project_id", "year"]).reset_index()
 
 
+def cohesion_cost(path: Path, project_ids: set[str]) -> pd.Series:
+    """Part of the public cost paid by cohesion funds (`OC_COSTO_COESIONE`, euro) of the projects in `project_ids`, by project."""
+    with zipfile.ZipFile(path) as archive:
+        member = next(name for name in archive.namelist() if name.endswith(".csv"))
+        with archive.open(member) as csv:
+            chunks = pd.read_csv(csv, sep=";", dtype=str, usecols=["COD_LOCALE_PROGETTO", "OC_COSTO_COESIONE"], chunksize=200_000)
+            rows = pd.concat([c[c.COD_LOCALE_PROGETTO.isin(project_ids)] for c in chunks])
+    return pd.to_numeric(rows.set_index("COD_LOCALE_PROGETTO").OC_COSTO_COESIONE.str.replace(",", "."), errors="raise").rename("cohesion_eur")
+
+
 def project_regions() -> pd.DataFrame:
     """Distinct Italian NUTS2 area of each project (Trentino-Alto Adige by province) and the number of such areas; projects with only national / abroad / no localisation get `area` = None."""
     L = _read(RAW_DIR / "localizzazioni.zip", ["COD_LOCALE_PROGETTO", "COD_REGIONE", "COD_PROVINCIA"])

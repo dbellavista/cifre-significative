@@ -176,6 +176,24 @@ def load_enrolments(comuni_ids: set[str] | tuple[str, ...] | list[str] | None = 
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
 
+def load_enrolments_by_sex(raw_dir: Path = RAW_DIR) -> pd.DataFrame:
+    """Enrolments of all Italian municipalities, one row per course, degree class and sex (`F`, `M`), academic years from 2010/11 (`year` = first year).
+
+    Kept apart from `load_enrolments`, which covers the study municipalities and drops the sex column. No row is below `SUPPRESSION_FLOOR`.
+    """
+    frames = []
+    for fname in ("iscritti_2010_2015.csv", "iscritti_2016_2018.csv", "iscritti_2019_2025.csv"):
+        df = pd.read_csv(raw_dir / fname, sep=";", encoding="latin1", low_memory=False).rename(columns={FILES[fname][1]: "students"})
+        frames.append(pd.DataFrame({
+            "year": df["AnnoA"].astype(str).str[:4].astype(int), "comune_id": df["SedeC"].map(format_comune_id), "university_id": df["AteneoCOD"],
+            "course_name": df["CorsoNOME"], "degree_class": df["ClasseNUMERO"], "group_id": df["GruppoCODICE"], "sex": df["Sesso"], "students": df["students"],
+        }))
+    out = pd.concat(frames, ignore_index=True)
+    if out["students"].min() < SUPPRESSION_FLOOR:
+        raise ValueError(f"a cell below {SUPPRESSION_FLOOR} is published: the suppression floor changed")
+    return out
+
+
 def load_graduates(comuni_ids: set[str] | tuple[str, ...] | list[str] | None = None, raw_dir: Path = RAW_DIR) -> pd.DataFrame:
     """Load graduate counts by municipality for target municipalities (calendar years 2010 to 2025).
 

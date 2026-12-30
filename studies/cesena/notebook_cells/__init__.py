@@ -23,5 +23,6 @@ for _name in [
     "04_income_demography",
     "05_policy_evaluation",
     "06_hours",
+    "07_engineering_students",
 ]:
     importlib.import_module(f"{__name__}.n{_name}")

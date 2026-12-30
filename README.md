@@ -44,7 +44,7 @@ Un articolo per risultato; i numeri citati si ricalcolano con il codice di quest
 | Cesena edition | [Quanto cresce il lavoro a Cesena? Dipende da tre settori](https://danielebellavista.substack.com/p/quanto-cresce-il-lavoro-a-cesena) | `studies/cesena/notebooks/03_real_economy_shift_share.ipynb` |
 | Significant Figures (Cesena) | [How much is employment growing in Cesena? It depends on three sectors](https://danielebellavista.substack.com/p/how-much-is-employment-growing-in) | `studies/cesena/notebooks/03_real_economy_shift_share.ipynb` |
 | Cesena edition | [Che cosa si studia a Cesena](https://danielebellavista.substack.com/p/che-cosa-si-studia-a-cesena) | `studies/cesena/notebooks/04_income_demography.ipynb` |
-| Cesena edition | [Chi studia Ingegneria a Cesena](https://danielebellavista.substack.com/p/chi-studia-ingegneria-a-cesena) | non in un notebook: fonti nelle note dell'articolo |
+| Cesena edition | [Chi studia Ingegneria a Cesena](https://danielebellavista.substack.com/p/chi-studia-ingegneria-a-cesena) | `studies/cesena/notebooks/07_engineering_students.ipynb` |
 
 ## Cosa c'è
 | cartella | contenuto |
@@ -52,7 +52,7 @@ Un articolo per risultato; i numeri citati si ricalcolano con il codice di quest
 | `src/cifresignificative/` | pipeline (scarico, pulizia), analisi e cruscotto Streamlit |
 | `studies/italy_productivity/notebooks/` | 43 notebook eseguiti, con i risultati e le note a margine |
 | `studies/italy_productivity/reports/findings.md` | sintesi dei risultati con numeri e limiti; i grafici sono in `studies/italy_productivity/reports/figures/` |
-| `studies/cesena/` | studio su Cesena: 6 notebook eseguiti, `reports/findings.md` (risultati con numeri e limiti), README con fonti e insidie, `reports/income_evidence/` (tabelle dei redditi usate nel post di lancio) |
+| `studies/cesena/` | studio su Cesena: 7 notebook eseguiti, `reports/findings.md` (risultati con numeri e limiti), README con fonti e insidie, `reports/income_evidence/` (tabelle dei redditi usate nel post di lancio) |
 | `docs/` | metodologia, schema dei dati, catalogo degli indicatori, quadro delle analisi |
 | `data/external/*.csv` | tabelle curate a mano (governi, politiche, glossario, tabelle compilate da fonti aperte) |
 | `tests/` | test della pipeline e dei metodi statistici |
